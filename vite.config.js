@@ -48,6 +48,20 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/supabase/],
         runtimeCaching: [
           {
+            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/tool-images\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tool-images-cache',
+              expiration: {
+                maxEntries: 1500,
+                maxAgeSeconds: 60 * 60 * 24 * 365
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
             handler: 'NetworkOnly',
             options: {

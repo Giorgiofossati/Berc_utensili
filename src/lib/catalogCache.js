@@ -62,7 +62,8 @@ export async function getCachedCatalog() {
           }
           resolve({
             tools: req.result.tools,
-            lastUpdated: req.result.lastUpdated || 0
+            lastUpdated: req.result.lastUpdated || 0,
+            serverSyncTime: req.result.serverSyncTime || null
           });
         } else {
           resolve(null);
@@ -80,8 +81,9 @@ export async function getCachedCatalog() {
 /**
  * Salva l'intero catalogo utensili nella cache locale IndexedDB
  * @param {Array} tools
+ * @param {string|null} [serverSyncTime]
  */
-export async function saveCatalogToCache(tools) {
+export async function saveCatalogToCache(tools, serverSyncTime = null) {
   if (!Array.isArray(tools)) return;
   try {
     const db = await openDB();
@@ -94,7 +96,8 @@ export async function saveCatalogToCache(tools) {
         key: CATALOG_KEY,
         tools: tools,
         count: tools.length,
-        lastUpdated: Date.now()
+        lastUpdated: Date.now(),
+        serverSyncTime: serverSyncTime
       });
 
       tx.oncomplete = () => resolve(true);
@@ -103,6 +106,45 @@ export async function saveCatalogToCache(tools) {
   } catch (err) {
     console.warn('Errore salvataggio in cache IndexedDB:', err);
   }
+}
+
+/**
+ * Applica un delta (upsert + delete) a un array di utensili esistente senza duplicati.
+ * @param {Array} currentTools
+ * @param {Array} upserts
+ * @param {Array<string>} deletedIds
+ * @returns {Array}
+ */
+export function mergeCatalogDelta(currentTools = [], upserts = [], deletedIds = []) {
+  const deletedSet = new Set(deletedIds || []);
+  const upsertMap = new Map();
+
+  for (const item of upserts || []) {
+    if (!item || !item.id) continue;
+    if (item.Stato === 'ELIMINATO') {
+      deletedSet.add(item.id);
+    } else {
+      upsertMap.set(item.id, item);
+    }
+  }
+
+  const nextTools = [];
+  for (const tool of currentTools) {
+    if (!tool || !tool.id || deletedSet.has(tool.id)) continue;
+    if (upsertMap.has(tool.id)) {
+      const incoming = upsertMap.get(tool.id);
+      nextTools.push({ ...tool, ...incoming });
+      upsertMap.delete(tool.id);
+    } else {
+      nextTools.push(tool);
+    }
+  }
+
+  for (const newTool of upsertMap.values()) {
+    nextTools.push(newTool);
+  }
+
+  return nextTools;
 }
 
 /**
@@ -125,7 +167,7 @@ export async function updateToolInCache(toolId, updatedFields) {
     });
 
     if (modified) {
-      await saveCatalogToCache(newTools);
+      await saveCatalogToCache(newTools, cached.serverSyncTime);
     }
   } catch (err) {
     console.warn('Errore aggiornamento record in cache IndexedDB:', err);
@@ -144,7 +186,7 @@ export async function addToolToCache(newTool) {
     if (current.some(t => t.id === newTool.id)) return;
 
     const updated = [newTool, ...current];
-    await saveCatalogToCache(updated);
+    await saveCatalogToCache(updated, cached?.serverSyncTime || null);
   } catch (err) {
     console.warn('Errore inserimento record in cache IndexedDB:', err);
   }
@@ -160,7 +202,7 @@ export async function removeToolFromCache(toolId) {
     if (!cached || !cached.tools) return;
 
     const updated = cached.tools.filter(t => t.id !== toolId);
-    await saveCatalogToCache(updated);
+    await saveCatalogToCache(updated, cached.serverSyncTime);
   } catch (err) {
     console.warn('Errore cancellazione record da cache IndexedDB:', err);
   }

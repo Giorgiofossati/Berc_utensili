@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { useNavigationStore } from './useNavigationStore';
 import { useFilterStore } from './useFilterStore';
 import { useTutorialStore } from './useTutorialStore';
+import { useAnnouncementsStore } from './useAnnouncementsStore';
+import { useUiPreferencesStore } from './useUiPreferencesStore';
 
 const sanitizeUser = (user) => {
   if (!user || typeof user !== 'object' || typeof user === 'function') return null;
@@ -74,6 +76,7 @@ export const useAuthStore = create((set) => ({
       } else {
         useFilterStore.getState().setViewMode('dropdown');
       }
+      useUiPreferencesStore.getState().syncForUser(safeUser.id);
     }
     return { currentUser: safeUser, loginNotice: null };
   }),
@@ -84,8 +87,12 @@ export const useAuthStore = create((set) => ({
     try {
       useTutorialStore.getState().closeTutorial();
     } catch { /* ignore */ }
+    try {
+      useAnnouncementsStore.getState().reset();
+    } catch { /* ignore */ }
     useNavigationStore.getState().resetNavigation();
     useFilterStore.getState().resetFilters();
+    useUiPreferencesStore.getState().syncForUser('guest');
 
     if (notice) {
       try {
@@ -119,6 +126,7 @@ export const useAuthStore = create((set) => ({
       } else {
         useFilterStore.getState().setViewMode('dropdown');
       }
+      useUiPreferencesStore.getState().syncForUser(safeUser.id);
       return { currentUser: safeUser };
     } else {
       try {
@@ -129,6 +137,7 @@ export const useAuthStore = create((set) => ({
       } catch { /* ignore */ }
       useNavigationStore.getState().resetNavigation();
       useFilterStore.getState().resetFilters();
+      useUiPreferencesStore.getState().syncForUser('guest');
       return { currentUser: null };
     }
   }),

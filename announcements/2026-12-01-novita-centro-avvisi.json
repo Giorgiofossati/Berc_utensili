@@ -1,0 +1,62 @@
+{
+  "slug": "2026-12-novita-tutti",
+  "title": "",
+  "summary": "",
+  "kind": "changelog",
+  "priority": "normal",
+  "target_roles": ["Operatore", "Admin", "Manager"],
+  "items": [
+    {
+      "category": "feature",
+      "area": "Nuovo centro Novità e Avvisi nel menu utente",
+      "text": "Nuovo centro Novità e Avvisi nel menu utente",
+      "details": "Nel menu del tuo profilo in basso a sinistra trovi la voce 'Novità e Avvisi' con il contatore delle comunicazioni non lette direttamente sotto la tua iniziale. All'apertura dell'app le novità non ancora viste compaiono una sola volta senza disturbare, e puoi sempre attivare o disattivare il pop-up automatico dalle impostazioni.",
+      "benefits": [
+        "Aggiornamenti e avvisi sempre a portata di clic nel menu utente, senza ingombrare la barra superiore.",
+        "Stato di lettura e preferenza pop-up sincronizzati sul tuo profilo anche cambiando postazione.",
+        "Accesso diretto alle nuove funzioni con un solo clic."
+      ],
+      "images": [
+        {
+          "src": "/announcements/sidebar-user-button.webp",
+          "caption": "Pulsante utente in basso a sinistra con indicatore novità"
+        }
+      ]
+    },
+    {
+      "category": "feature",
+      "area": "Storico movimenti dedicato per ogni singola fresa",
+      "text": "Storico movimenti dedicato per ogni singola fresa",
+      "details": "Cliccando su una riga dell'inventario e aprendo la sezione richiudibile 'Storico Movimenti Fresa', consulti in ordine cronologico tutti i depositi, prelievi, creazioni e modifiche anagrafiche di quella specifica fresa, completi di operatore, commessa associata, data/ora e confronto Prima → Dopo.",
+      "benefits": [
+        "Verifichi in pochi secondi chi ha movimentato una fresa e su quale commessa.",
+        "Il pannello parte chiuso per mantenere pulita la scheda tecnica e si apre solo quando serve."
+      ],
+      "images": [
+        {
+          "src": "/announcements/tool-history-drawer.webp",
+          "caption": "Sezione richiudibile 'Storico Movimenti Fresa' nel dettaglio utensile"
+        }
+      ],
+      "targetView": "home",
+      "actionLabel": "Vai a Inventario"
+    },
+    {
+      "category": "improvement",
+      "area": "Pulsante utente rinnovato e nuove impostazioni Aspetto",
+      "text": "Pulsante utente rinnovato e nuove impostazioni Aspetto",
+      "details": "Cliccando il pulsante utente in basso a sinistra si apre il nuovo menu rapido: puoi cambiare Tema Scuro, scegliere la Vista Avvio (Griglia o Elenco) e aprire il pannello Aspetto per selezionare il Profilo Visivo (da vista compatta a vista estesa) e regolare la Scala Testo.",
+      "benefits": [
+        "Più righe visibili a colpo d'occhio sui monitor da ufficio in modalità compatta.",
+        "Testi e pulsanti più grandi e comodi sui tablet in officina in modalità estesa.",
+        "Preferenze salvate automaticamente sul tuo dispositivo."
+      ],
+      "images": [
+        {
+          "src": "/announcements/settings-appearance.webp",
+          "caption": "Menu utente e pannello Aspetto con Profilo Visivo e Scala Testo"
+        }
+      ]
+    }
+  ]
+}

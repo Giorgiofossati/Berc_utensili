@@ -2,7 +2,6 @@ import React, { useState, useId } from 'react';
 import { motion } from 'framer-motion';
 import { Save, Database, CheckCircle2, ChevronDown } from 'lucide-react';
 import { Dialog, DialogContent, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useAddToolForm } from '../../hooks/useAddToolForm';
 import { CreatableSelectField } from '@/components/common/CreatableSelectField';
@@ -36,6 +35,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
     handleChange,
     handleNumberChange,
     addNewOption,
+    renameOption,
+    deleteOption,
     handleSubmit
   } = useAddToolForm({ tools, onClose, onToolAdded });
 
@@ -148,6 +149,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                       options={dbOptions.Tipologia}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. FRESA, PUNTA, MASCHIO..."
                       customPlaceholder="es. FRESA SPECIALE, PUNTA ELICOIDALE..."
                       error={fieldErrors.Tipologia}
@@ -161,6 +164,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                       options={dbOptions.Diametro}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. 10, D12, Ø16..."
                       customPlaceholder="es. 10 o D10"
                       error={fieldErrors.Diametro}
@@ -176,6 +181,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         options={dbOptions.Forma}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. CANDELA, TORICA, SFERICA..."
                         customPlaceholder="es. TORICA, SFERICA, SAGOMATA..."
                         error={fieldErrors.Forma}
@@ -192,6 +199,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         options={dbOptions.Raggio}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. R0.5, R1..."
                         error={fieldErrors.Raggio}
                       />
@@ -208,6 +217,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         options={dbOptions.Passo}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. 1.0, 1.5..."
                         error={fieldErrors.Passo}
                       />
@@ -224,6 +235,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         options={dbOptions.Angolo}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. 90°, 60°..."
                         error={fieldErrors.Angolo}
                       />
@@ -240,6 +253,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         options={dbOptions.Tolleranza}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. H7, H6..."
                         error={fieldErrors.Tolleranza}
                       />
@@ -253,6 +268,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                       options={dbOptions.Fornitore}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. Sandvik, Guhring, WNT..."
                       customPlaceholder="es. Sandvik, Iscar, Walter..."
                       error={fieldErrors.Fornitore}
@@ -266,6 +283,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                       options={dbOptions.Ubicazione}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. A-01, Cassetto 3..."
                       customPlaceholder="es. Armadio B, Ripiano 2..."
                       error={fieldErrors.Ubicazione}
@@ -319,6 +338,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                           options={dbOptions.Materiale}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. MD, HSS..."
                           customPlaceholder="es. Metallo Duro, HSS-Co..."
                         />
@@ -331,6 +352,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                           options={dbOptions.Rivestimento}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. TiAlN, TiN, DLC..."
                           customPlaceholder="es. AlCrN, TiAlN, Diamante..."
                         />
@@ -343,6 +366,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                           options={dbOptions.Lavorazione}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. Fresatura, Foratura..."
                           customPlaceholder="es. Sbavatura, Filettatura..."
                         />
@@ -358,22 +383,19 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                           />
                         </FormFieldWrapper>
 
-                        <FormFieldWrapper label="Stato Articolo">
-                          <Select 
-                            name="Stato" 
-                            value={formData.Stato} 
-                            onValueChange={(val) => handleChange({ target: { name: 'Stato', value: val } })}
-                          >
-                            <SelectTrigger className="glass-input w-full h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-bold focus:ring-2 focus:ring-accent-blue/50 cursor-pointer">
-                              <SelectValue placeholder="Seleziona stato" />
-                            </SelectTrigger>
-                            <SelectContent className="glass-panel z-[var(--z-dialog-2,60)] border-border bg-popover/95 backdrop-blur-xl">
-                              <SelectItem value="Disponibile" className="font-bold text-accent-emerald">Disponibile</SelectItem>
-                              <SelectItem value="Esaurito" className="font-bold text-accent-rose">Esaurito</SelectItem>
-                              <SelectItem value="Da Ordinare" className="font-bold text-accent-orange">Da Ordinare</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </FormFieldWrapper>
+                        <CreatableSelectField 
+                          name="Stato" 
+                          label="Stato Articolo" 
+                          required={false}
+                          value={formData.Stato} 
+                          options={dbOptions.Stato?.length > 0 ? dbOptions.Stato : ['NUOVO', 'USATO', 'RIACCONDIZIONATO', 'DISPONIBILE']}
+                          onChange={handleChange}
+                          onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
+                          placeholder="Seleziona stato articolo..."
+                          customPlaceholder="es. DA RIAFFILARE, USURATO..."
+                        />
                       </div>
                     </div>
                   )}

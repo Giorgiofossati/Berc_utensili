@@ -17,6 +17,134 @@ Questo file tiene traccia in ordine cronologico inverso di tutte le implementazi
    - `[PERF]`: Ottimizzazioni di prestazioni (bundle, caricamento, query).
    - `[DOCS]`: Aggiornamenti alla documentazione o regole di sistema.
 
+### [2026-12-01] - Consolidamento Release Produzione & Guardrail Fallback Delta Sync
+- **Tag**: `[FIX]` / `[PERF]` / `[DOCS]`
+- **Descrizione**:
+  - **Guardrail Watermark Delta Sync (`useInventoryStore.js`)**: Impostato `serverSyncTime = null` quando la colonna `updated_at` non è ancora attiva sul DB di produzione, evitando chiamate RPC `get_tools_delta` (HTTP 404) superflue al riavvio e attivando automaticamente il sync incrementale non appena la migrazione verrà applicata.
+  - **Allineamento Release `main` vs Branch Refactoring**: Pubblicati su `main` tutti i moduli completati (Attributi Admin, Storico `dettagli` JSONB + Drawer Fresa, Centro Novità con screenshot WebP, Menu Utente Popover + Scala Testo/Densità, Cache PWA immagini) e isolati sul branch di refactoring `refactor/v2-staging` la migrazione `20261114_delta_sync_utensili.sql` e `src/lib/imageCache.js`.
+- **File principali**: `src/store/useInventoryStore.js`, `SUPABASE_SCHEMA.md`, `CHANGELOG.md`.
+
+### [2026-12-01] - Menu Utente Popover, Scala Testo Tabella & Slider Densità Righe
+- **Tag**: `[FEAT]` / `[UX/UI]` / `[DOCS]`
+- **Descrizione**:
+  - **Menu Utente Popover Single-Row (`Sidebar.jsx`)**: Rimossi i 3 tasti rapidi inline per mostrare nome completo e ruolo senza troncamento; introdotto `Popover` (`@base-ui/react`) contenuto nella sidebar con righe singole uniformi (`Tema Scuro`, `Vista Avvio` con segmented pill, `Aspetto`, `Aggiornamenti`, `Esci`) e pannello laterale compatto senza backdrop.
+  - **Store Preferenze UI & Scala Testo (`useUiPreferencesStore.js`)**: Motore `Smart Auto` basato sul viewport, profili iconici (`Profilo Visivo`), scala testo (`88%–124%`) con toggle `Collega/Scollega` tra tabella e resto app, e tasto rapido di reset ai predefiniti (`resetToDefaults`).
+  - **Slider Densità nel Footer & Fix Cascata CSS**: Introdotto `TableDensitySlider` a 4 step (`Ultra 36px`–`Comoda 60px`) nel footer di `ToolsGrid.jsx` e `HistoryView.jsx`; spostate le regole `.table-row-scaled`/`.table-header-scaled` fuori dai `@layer` in `src/index.css` con scaling proporzionale di larghezze colonne e altezza righe in `VirtualizedTable.jsx`.
+  - **Regola Titoli & Info Hint (`gemini.md`)**: Formalizzata la regola n. 28 per titoli sintetici (max 2 parole) con icona `Info` (`ⓘ`) e breve quote esplicativa nei pannelli compatti; aggiornato l'elenco degli store Zustand (`useUiPreferencesStore`, `useNavigationStore`, `useCommesseStore`).
+  - **Allineamento Documentazione di Sistema (`DESIGN_SYSTEM.md`, `SUPABASE_SCHEMA.md`)**: Aggiornati i token tabella (4 densità `36–60px`, `TableDensitySlider`, `--app-font-scale`/`--table-font-scale`, regola titoli compatti) e lo schema DB (`movements_history.dettagli`, `Utensili_B1.updated_at`, `utensili_deleted_log`, `get_tools_delta`).
+- **File principali**: `src/store/useUiPreferencesStore.js`, `src/components/ui/popover.jsx`, `src/components/layout/Sidebar.jsx`, `src/components/common/DataTable/VirtualizedTable.jsx`, `src/components/common/DataTable/index.js`, `src/features/inventory/ToolsGrid.jsx`, `src/features/admin/HistoryView.jsx`, `src/features/auth/UserSettingsModal.jsx`, `src/index.css`, `src/store/useAuthStore.js`, `src/App.jsx`, `gemini.md`, `DESIGN_SYSTEM.md`, `SUPABASE_SCHEMA.md`.
+
+### [2026-11-14] - Delta Sync Catalogo Utensili & Cache PWA Immagini
+- **Tag**: `[PERF]` / `[FEAT]`
+- **Descrizione**:
+  - **Delta Sync (`Utensili_B1`)**: Aggiunta migrazione SQL con colonna `updated_at`, trigger automatici (`UPDATE`, `DELETE`, `INSERT` su `utensili_deleted_log`) e RPC `get_tools_delta(p_since)` per scaricare all'avvio solo i record effettivamente modificati o eliminati dall'ultimo sync, con fallback automatico al full sync se la migrazione non è ancora applicata.
+  - **Watermark & Merge IndexedDB**: Aggiornati `catalogCache.js` e `useInventoryStore.js` per salvare `serverSyncTime` ed eseguire merge incrementali in RAM e IndexedDB.
+  - **Cache PWA & Pulizia Locale**: Aggiunta in `vite.config.js` la regola `CacheFirst` (`tool-images-cache`, max 1500 voci) dedicata allo Storage immagini prima della regola `NetworkOnly` API, più utility `imageCache.js` (`evictCachedToolImage`, `clearToolImagesCache`) per purgare la cache locale alla sostituzione/rimozione delle foto.
+- **File principali**: `supabase/migrations/20261114_delta_sync_utensili.sql`, `src/lib/catalogCache.js`, `src/store/useInventoryStore.js`, `vite.config.js`, `src/lib/imageCache.js`.
+
+### [2026-12-01] - Redesign Minimal Novità nel Menu Utente, Badge su Avatar e Pop-up Intelligente all'Avvio
+- **Tag**: `[FEAT]` / `[UX/UI]` / `[REFACTOR]`
+- **Descrizione**:
+  - **Spostamento nel Menu Utente & Badge su Avatar (`Sidebar.jsx`, `PageTemplate.jsx`)**: Rimossa la campanella dall'AppBar globale e spostata come voce `Novità e Avvisi` dentro il menu del pulsante utente (flyout laterale su desktop, pannello inline su mobile). Sotto la lettera dell'avatar utente (al posto del pallino verde quando ci sono novità non lette) compare il badge numerico compatto.
+  - **UI Minimal senza Box Annidati (`AnnouncementsBell.jsx`)**: Eliminati i bordi dei container esterni `A`/`B`. Il pannello rapido mostra solo il titolo autodescrittivo con `Dettagli →` inline e anteprima immagine leggibile; al clic apre il modale centrale **`Novità e Avvisi`** (header pulito con icona + solo titolo in risalto) scorrendo automaticamente fino alla sezione scelta.
+  - **Pop-up Intelligente all'Avvio & Flag Utente (`useAnnouncementsStore.js`, `20261201_user_announcements_prefs.sql`)**: Aggiunte su `utenti` le colonne `hide_announcements_popup` e `announcements_popup_seen_at`. Il modale si apre automaticamente una sola volta quando arrivano novità non ancora viste, non ricompare più ai reload successivi dopo la chiusura (mantenendo il contatore non letti sull'avatar) ed è disattivabile/riattivabile tramite *"Non mostrare più all'avvio"* nel footer del modale o *"Mostra novità all'avvio"* nel pannello menu utente.
+- **File coinvolti**:
+  - [`supabase/migrations/20261201_user_announcements_prefs.sql`](file:///Users/gio/Documents/CODING/Berc_utensili/supabase/migrations/20261201_user_announcements_prefs.sql)
+  - [`supabase/MIGRATIONS_LOG.md`](file:///Users/gio/Documents/CODING/Berc_utensili/supabase/MIGRATIONS_LOG.md)
+  - [`src/store/useAnnouncementsStore.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/store/useAnnouncementsStore.js)
+  - [`src/components/common/AnnouncementsBell.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/common/AnnouncementsBell.jsx)
+  - [`src/components/layout/Sidebar.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/layout/Sidebar.jsx)
+  - [`src/components/layout/PageTemplate.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/layout/PageTemplate.jsx)
+  - [`src/App.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/App.jsx)
+  - [`announcements/2026-12-01-novita-centro-avvisi.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-centro-avvisi.json)
+  - [`announcements/2026-12-01-novita-admin.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-admin.json)
+
+### [2026-12-01] - Novità Espandibili, Benefici, Galleria Screenshot e Prima Pubblicazione (Tutti + Admin)
+- **Tag**: `[FEAT]` / `[UX/UI]`
+- **Descrizione**:
+  - **Card Novità Dirette ed Espandibili (`AnnouncementsBell.jsx`)**: Rimossi titolo e sommario superflui quando vuoti per andare direttamente alle novità; aggiunta espansione per singola voce (`Dettagli` / `Meno`) con descrizione approfondita, lista **Benefici**, galleria screenshot multi-immagine e lightbox di ingrandimento (`Dialog` Tier 4 `z-[var(--z-dialog-2)]`).
+  - **Script Pubblicazione Esteso (`scripts/publish-announcement.mjs`)**: Supporto a `title` opzionale e ai campi strutturati `details`, `benefits[]` e `images[]` per ogni voce.
+  - **7 Screenshot Ritagliati & Pubblicazione Live**: Acquisiti dal browser locale e ritagliati con `sharp` in WebP leggeri (`public/announcements/*.webp`) per i due annunci pubblicati su Supabase: [2026-12-01-novita-centro-avvisi.json](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-centro-avvisi.json) (Tutti) e [2026-12-01-novita-admin.json](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-admin.json) (solo `Admin`).
+- **File coinvolti**:
+  - [`src/components/common/AnnouncementsBell.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/common/AnnouncementsBell.jsx)
+  - [`scripts/publish-announcement.mjs`](file:///Users/gio/Documents/CODING/Berc_utensili/scripts/publish-announcement.mjs)
+  - [`announcements/2026-12-01-novita-centro-avvisi.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-centro-avvisi.json)
+  - [`announcements/2026-12-01-novita-admin.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-admin.json)
+  - `public/announcements/*.webp` (7 screenshot ottimizzati)
+
+### [2026-12-01] - Centro Novità e Avvisi Sviluppatori (Fase 1)
+- **Tag**: `[FEAT]` / `[UX/UI]`
+- **Descrizione**:
+  - **Migrazione DB & Realtime (`20261201_app_announcements.sql`)**: Create le tabelle `app_announcements` (changelog, avvisi e manutenzioni targettizzati per ruolo) e `app_announcement_reads` (tracciamento lettura sincronizzato per singolo utente), con indici covering/GIN, policy RLS granulari e abilitazione Supabase Realtime.
+  - **Store & Sync (`useAnnouncementsStore.js`)**: Store Zustand con caching offline `localStorage`, aggiornamento ottimistico immediato su `markAsRead` / `markAllAsRead`, filtraggio per ruolo utente e reset automatico al logout (`useAuthStore.js`).
+  - **Campanella & Centro Notifiche (`AnnouncementsBell.jsx`, `PageTemplate.jsx`)**: Integrata la campanella `44×44px` nell'AppBar globale (`PageHeader`) con badge numerico (`1–9`, `9+`, ciano standard o arancione per avvisi importanti/urgenti), popover rapido con stato letto granulare, filtri `Tutti`/`Novità`/`Avvisi`, deep-link verso le viste e modale `Dialog` di archivio completo.
+  - **Pubblicazione via Script (`scripts/publish-announcement.mjs`)**: Aggiunto comando `npm run announce -- <file.json> [--dry-run | --list]` con validazione schema e upsert idempotente su `slug`, più primo rilascio pronto in `announcements/2026-12-01-novita-centro-avvisi.json`.
+- **File coinvolti**:
+  - [`supabase/migrations/20261201_app_announcements.sql`](file:///Users/gio/Documents/CODING/Berc_utensili/supabase/migrations/20261201_app_announcements.sql)
+  - [`supabase/MIGRATIONS_LOG.md`](file:///Users/gio/Documents/CODING/Berc_utensili/supabase/MIGRATIONS_LOG.md)
+  - [`scripts/publish-announcement.mjs`](file:///Users/gio/Documents/CODING/Berc_utensili/scripts/publish-announcement.mjs)
+  - [`announcements/2026-12-01-novita-centro-avvisi.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-centro-avvisi.json)
+  - [`src/store/useAnnouncementsStore.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/store/useAnnouncementsStore.js)
+  - [`src/components/common/AnnouncementsBell.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/common/AnnouncementsBell.jsx)
+  - [`src/components/layout/PageTemplate.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/layout/PageTemplate.jsx)
+  - [`src/App.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/App.jsx)
+  - [`src/store/useAuthStore.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/store/useAuthStore.js)
+
+### [2026-11-11] - Disaccoppiamento Architetturale Storico: Colonna Dedicata `dettagli` (JSONB) e Ripristino Semantico di `operatore_destinatario`
+- **Tag**: `[REFACTOR]` / `[FEAT]` / `[PERF]`
+- **Descrizione**:
+  - **Adozione Colonna Dedicata `dettagli` (`jsonb`) in `movements_history`**: Eliminato il sovraccarico semantico di `operatore_destinatario`. Le variazioni anagrafiche, le note di creazione e i diff prima/dopo vengono ora salvati in formato strutturato binario `jsonb` (`{ tipo, variazioni: [{ campo, prima, dopo, isStock }] }`), azzerando il rischio di parsing fragili basati su regex o caratteri speciali.
+  - **Ripristino Semantico Puro di `operatore_destinatario`**: La colonna `operatore_destinatario` è ora riservata esclusivamente al suo scopo originale (l'operatore destinatario/assegnatario del prelievo o scarico). Per le operazioni di creazione e modifica viene valorizzata esplicitamente a `NULL`.
+  - **Aggiornamento Form e Operazioni Catalogo**:
+    - `useEditToolForm.js`: salva l'array strutturato `variazioni` nel campo `dettagli`.
+    - `useAddToolForm.js`: salva `{ tipo: 'creazione', note: 'Nuovo articolo a catalogo', giacenza_iniziale }` in `dettagli`.
+    - `attributeManagement.js`: salva le modifiche e le unioni massive di attributi direttamente in `dettagli`.
+  - **Parser Retrocompatibile e Ricerca Estesa (`movementTypes.js`, `HistoryView.jsx`)**: Aggiornato `parseMovementDiff` per leggere prioritariamente la colonna `dettagli` (strutturata o testo) con fallback automatico su `operatore_destinatario` per le registrazioni antecedenti. Estesa la ricerca testuale in `HistoryView.jsx` per filtrare istantaneamente anche all'interno dei dati JSONB di `dettagli`.
+- **File coinvolti**:
+  - [`src/lib/movementTypes.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/lib/movementTypes.js)
+  - [`src/hooks/useEditToolForm.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/hooks/useEditToolForm.js)
+  - [`src/hooks/useAddToolForm.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/hooks/useAddToolForm.js)
+  - [`src/lib/attributeManagement.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/lib/attributeManagement.js)
+  - [`src/features/admin/HistoryView.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/features/admin/HistoryView.jsx)
+
+### [2026-11-10] - Dettaglio Utensile: Drawer Collassabile "Storico Movimenti Fresa" & Fix Collasso Flexbox
+- **Tag**: `[FEAT]` / `[UX/UI]` / `[FIX]`
+- **Descrizione**:
+  - **Drawer Collassabile Storico Fresa (`ToolDetailDrawer.jsx`)**: Aggiunto nella vista dettagli dell'utensile (aperta al click sulla riga della tabella TanStack `ToolsGrid`) un drawer collassabile (`Storico Movimenti Fresa`), chiuso di default e resettato automaticamente al cambio articolo selezionato.
+  - **Fix Collasso Altezza Flexbox (`shrink-0`)**: Aggiunto `shrink-0` a tutte le schede nel contenitore scrollabile verticale (`flex-col`) di `ToolDetailDrawer.jsx` e rimosso `overflow-hidden` dal contenitore esterno di Scheda 4, prevenendo il collasso dell'altezza a `0px` (linea bianca sottile) quando sono presenti più schede.
+  - **Tracciamento Cronologico e Variazioni (`Prima → Dopo`)**: Il drawer carica da `movements_history` i movimenti specifici della fresa selezionata, mostrando conteggio in testata, pulsante di aggiornamento rapido, badge semantico del flusso (`Deposito`, `Prelievo`, `Modifica`, `Creazione`, ecc.), commessa associata, operatore, data/ora e variazioni di giacenza o attributi (`Prima → Dopo`).
+  - **Condivisione Parser Storico (`movementTypes.js`)**: Centralizzate le funzioni `computeStockHistoryMap` e `parseMovementDiff` in `src/lib/movementTypes.js` per riutilizzarle in modo uniforme tra `HistoryView.jsx` e `ToolDetailDrawer.jsx`.
+- **File coinvolti**:
+  - [`src/features/inventory/ToolDetailDrawer.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/features/inventory/ToolDetailDrawer.jsx)
+  - [`src/lib/movementTypes.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/lib/movementTypes.js)
+  - [`src/features/admin/HistoryView.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/features/admin/HistoryView.jsx)
+
+### [2026-10-28] - Storico Movimenti: Colonna Desktop "Dettagli" a Pillole, Pulizia Tabella Mobile e Redesign Modale Variazioni
+- **Tag**: `[FEAT]` / `[UX/UI]` / `[FIX]`
+- **Descrizione**:
+  - **Pulizia Colonne `Utensile` e `QTY` & Ottimizzazione Mobile (`HistoryView.jsx`)**: Rimossi i dettagli inline delle modifiche dalla colonna `Utensile` e la doppia riga nella colonna `QTY` per eliminare sovrapposizioni verticali e affollamento nelle righe virtualizzate. Ribilanciate le larghezze responsive (`Data & Ora`, `Flusso`, `QTY`) per garantire spaziatura ottimale sugli schermi mobile.
+  - **Nuova Colonna Desktop `"Dettagli"` (`hidden xl:flex`)**: Aggiunta una colonna dedicata visibile solo su desktop dove c'è spazio orizzontale, che mostra in modo ordinato le pillole dei campi modificati (`Campo: Prima → Dopo` con contatore `+N` per modifiche multiple). Su schermi più piccoli resta nascosta e consultabile aprendo il modale.
+  - **Redesign Modale `"Dettaglio Movimento"`**: Rimossi i box ridondanti `Quantità` e `Fornitore` dalla griglia metadati. Riprogettata la sezione `"Dati Modificati e Variazioni"` come lista strutturata a larghezza piena (`divide-y`) senza box annidati né troncature, mostrando chiaramente ogni attributo variato con badge `Prima` $\rightarrow$ `Dopo` e delta giacenza.
+  - **Parser Storico Retrocompatibile (`parseMovementDiff`)**: Esteso il parser per interpretare correttamente sia i log strutturati (`Campo: Prima → Dopo`), sia le rinomine/unioni attributo, sia i log legacy (`Modifica: Giacenza (X → Y), Ubicazione...`).
+- **File coinvolti**:
+  - [`src/features/admin/HistoryView.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/features/admin/HistoryView.jsx)
+  - [`src/hooks/useEditToolForm.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/hooks/useEditToolForm.js)
+
+### [2026-10-28] - Gestione Attributi Catalogo: Rinomina Massiva, Auto-Merge ed Eliminazione Protetta nella Tendina
+- **Tag**: `[FEAT]` / `[UX/UI]` / `[FIX]`
+- **Descrizione**:
+  - **Riprogettazione `CreatableSelectField` con Azioni Integrate nella Tendina**: Rimossi i pulsanti esterni a favore di un menu a discesa custom (`@base-ui/react/popover`) a larghezza piena con il comando `+ Crea nuova voce...` posizionato sia in cima sia in fondo alla lista, e la voce attualmente selezionata evidenziata con i pulsanti inline `[✏️ Rinomina]` e `[🗑️ Elimina]` riservati agli Admin.
+  - **Rinomina Massiva e Auto-Merge Inteligente (`attributeManagement.js`)**: La modifica di un attributo aggiorna atomicamente tutti gli utensili coinvolti su Supabase (`Utensili_B1`), ricalcola `"Descrizione Originale"` e `"Diametro Nominale"` quando necessario, sincronizza `useInventoryStore` e `catalogCache` (IndexedDB), ripulisce i residui in `localStorage` (`berc_custom_tool_options`) e registra l'operazione in `movements_history`. Se il nuovo nome coincide con una voce già esistente (es. `"usatismo"` $\rightarrow$ `"Usatissimo"`), esegue automaticamente l'unione (Auto-Merge).
+  - **Eliminazione Protetta con Regola "Zero Record Orfani"**: In caso di eliminazione di una voce associata a $N \ge 1$ utensili (es. un'Ubicazione), il sub-panel mostra il numero di utensili coinvolti e richiede obbligatoriamente il trasferimento verso una voce esistente o una nuova voce di parcheggio (es. `"DA UBICARE"`), impedendo che gruppi di utensili restino con campi svuotati (`NULL`) fuori dai filtri.
+  - **Allineamento Opzioni Dinamiche `Stato`**: Corretto il caricamento del campo `Stato` in `EditToolModal` e `AddToolModal` collegandolo a `dbOptions.Stato` anziché a liste statiche cablate.
+- **File coinvolti**:
+  - [`src/lib/attributeManagement.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/lib/attributeManagement.js)
+  - [`src/components/common/CreatableSelectField.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/common/CreatableSelectField.jsx)
+  - [`src/hooks/useEditToolForm.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/hooks/useEditToolForm.js)
+  - [`src/hooks/useAddToolForm.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/hooks/useAddToolForm.js)
+  - [`src/features/inventory/EditToolModal.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/features/inventory/EditToolModal.jsx)
+  - [`src/features/inventory/AddToolModal.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/features/inventory/AddToolModal.jsx)
+
 ### [2026-10-07] - Registrazione Creazione e Modifica Utensili nello Storico Movimenti
 - **Tag**: `[FEAT]` / `[UX/UI]`
 - **Descrizione**:

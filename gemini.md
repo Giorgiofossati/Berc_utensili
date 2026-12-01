@@ -100,12 +100,13 @@ Offre tracciamento in tempo reale, prelievo guidato, carico/scarico rapido e pre
 25. **Formattazione Valuta e Numeri**: Formato italiano con virgola decimale e **thin space** per le migliaia (es. `1 234,56 €`). Usare SOLO `formatItalianNumber` / `formatItalianCurrency` di `@/lib/utils` (separatore `THOUSANDS_SEPARATOR` = U+2009 + U+2060). Vietati il punto per le migliaia, `toLocaleString`, `Intl.NumberFormat` e lo spazio normale: in Geist Mono lo spazio è largo quanto una cifra e spezza visivamente il numero.
 26. **Pesi Font Caricati**: Ogni peso usato (es. `font-black` = 900) deve essere caricato in `index.html` per Geist e Geist Mono (400–900), altrimenti il browser simula un grassetto finto. Valori KPI delle `StatTile` con `.app-kpi`.
 27. **Etichette Grafici SVG (Sankey ecc.)**: Alone (`paint-order: stroke`) per leggere sopra i nastri, niente sovrapposizioni (etichetta nascosta se collide, dato nel tooltip), voci sotto ~2,5% aggregate in un nodo "Altre …", valori in etichetta arrotondati all'euro. Su mobile (< 640px) niente scroll orizzontale: si toglie la colonna radice (totale nel footer della card), etichette dentro l'area del grafico, primo tap = dettaglio, secondo tap = navigazione.
+28. **Titoli Sintetici nei Controlli + Info Hint (`ⓘ`)**: Nei pannelli impostazioni e controlli compatti, usare titoli brevi ma chiaramente descrittivi (massimo 2 parole, es. *Profilo Visivo*, *Scala Testo*). Se occorre una spiegazione più estesa, non inserire frasi lunghe nel layout: affiancare al titolo una piccola icona `Info` cerchiata (`ⓘ`) che mostra una breve quote esplicativa al passaggio o al tocco.
 ---
 
 ## 💾 Regole di Sviluppo, Architettura e Backend
 
 1. **Database Supabase**: Interfacciamento su `Utensili_B1` (inventario), `movements_history` (log transazioni) e `utenti` (profili/ruoli).
-2. **Stato Globale Isolato (Zustand)**: Store atomici dedicati (`useAuthStore`, `useInventoryStore`, `useFilterStore`, `useMovementStore`, `useMultiMovementStore`). Nessun prop-drilling esteso.
+2. **Stato Globale Isolato (Zustand)**: Store atomici dedicati (`useAuthStore`, `useInventoryStore`, `useFilterStore`, `useMovementStore`, `useMultiMovementStore`, `useNavigationStore`, `useCommesseStore`, `useUiPreferencesStore`). Nessun prop-drilling esteso.
 3. **Separation of Concerns (SoC) & Custom Hooks**: Logica di business e validazioni estratte in hook dedicati (es. `useAddToolForm.js`). Componenti JSX come pure viste.
 4. **Navigazione Shadcn Sidebar**: Architettura standard basata su `SidebarProvider`. Pannello comprimibile su desktop, drawer nativo su mobile.
 5. **Autenticazione e Login Guard**: Verifica sessione centralizzata a livello radice in `App.jsx`. Nessun redirect asincrono improvviso durante l'interazione nei modali.

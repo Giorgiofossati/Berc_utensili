@@ -225,8 +225,9 @@ All components must adhere strictly to design tokens, density requirements, and 
 - Mobile: Single line `☰` · path · lens · actions. Reset button sits trailing inside the path box when filters are active.
 
 ### Data Tables (TanStack Table v8)
-- Unified component: `<ToolsGrid hideExtraFilters={true} />`. Virtualized rows with sticky header.
-- Row heights: Compact 44px (default, `py-2`), Comfortable 56px (`py-3.5`).
+- Unified component: `<ToolsGrid hideExtraFilters={true} />`. Virtualized rows (`VirtualizedTable`) with sticky header and footer `TableDensitySlider`.
+- Row heights (`ROW_DENSITY_CONFIG`): `ultra` `36px`, `compact` `44px` (default), `standard` `52px`, `comfortable` `60px`, scaled proportionally when table text scale > 100%.
+- Text scaling (`useUiPreferencesStore`): `--app-font-scale` and `--table-font-scale` (`88%`, `100%`, `112%`, `124%`, linked or independent via `.table-header-scaled` / `.table-row-scaled`).
 - Mobile (<768px): Commutes to structured cards showing icon, description (`.app-h3`), and quantity (`.app-qty-sm`). Details open on click.
 - Distinta (Movimento Multiplo): Table ready on frame 1 without passive empty state. Extended catalog picker uses `size="xl"` dialog.
 
@@ -262,4 +263,5 @@ All components must adhere strictly to design tokens, density requirements, and 
 - ❌ **NO Fabricated Metrics:** Never invent uptime or mock statistics; use clear `[metric]` placeholders.
 - ❌ **NO Normal Space as Thousands Separator:** Use the shared formatters (thin space); never `toLocaleString('it-IT')` (dot separator) or `' '`.
 - ❌ **NO Unreadable Chart Labels:** SVG chart labels need a halo (`paint-order: stroke`, stroke = surface color), must not overlap (hide on collision, keep data in tooltip) and flows under ~2.5% of total are aggregated into an "Altre …" node. On mobile (< 640px) charts fit the width without horizontal scroll: drop redundant columns (e.g. the single root node, its total moves to the card footer), place labels inside the plot area, and require a first tap to show details before a second tap navigates.
+- ❌ **NO Long Inline Control Labels:** In settings popovers and compact controls, keep titles short (max 2 words, e.g. *Profilo Visivo*, *Scala Testo*); move longer explanations into an adjacent `ⓘ` (`Info`) hint tooltip/quote.
 - ❌ **NO Blind Lint Faith:** Always verify component imports manually (ESLint does not catch JSX `ReferenceError`).

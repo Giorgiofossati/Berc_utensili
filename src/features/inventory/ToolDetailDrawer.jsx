@@ -23,11 +23,16 @@ import {
   Lock,
   Copy,
   Trash2,
-  Loader2
+  Loader2,
+  History,
+  ArrowRight,
+  RefreshCw,
+  FileEdit
 } from 'lucide-react';
 import { Dialog, DialogContent, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/dialog";
-import { formatItalianCurrency } from '@/lib/utils';
+import { formatItalianCurrency, formatItalianNumber } from '@/lib/utils';
 import { buildDesc } from '../../lib/toolUtils';
+import { getMovementMeta, formatMovementQty, computeStockHistoryMap, parseMovementDiff } from '../../lib/movementTypes';
 import { useCommesseStore } from '../../store/useCommesseStore';
 import { useMacchineStore } from '../../store/useMacchineStore';
 import { useRichiesteStore } from '../../store/useRichiesteStore';
@@ -82,12 +87,88 @@ export const ToolDetailDrawer = memo(({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [toolHistory, setToolHistory] = useState([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState(null);
   const menuRef = useRef(null);
+  const historySectionRef = useRef(null);
 
   const currentUser = useAuthStore(state => state.currentUser);
   const isOperatore = currentUser?.ruolo === 'Operatore';
   const isAdmin = currentUser?.ruolo === 'Admin';
   const removeTool = useInventoryStore(state => state.removeTool);
+
+  // Resetta sempre il drawer storico a chiuso quando si cambia fresa selezionata
+  useEffect(() => {
+    setIsHistoryOpen(false);
+  }, [selectedTool?.id]);
+
+  // Caricamento storico movimenti relativo alla fresa selezionata
+  const fetchToolHistory = useCallback(async () => {
+    if (!selectedTool?.id || isBulkMode) {
+      setToolHistory([]);
+      setHistoryError(null);
+      return;
+    }
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const { data, error } = await supabase
+        .from('movements_history')
+        .select('*, commesse(codice, ubicazione)')
+        .eq('tool_id', selectedTool.id)
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (error) {
+        throw error;
+      }
+
+      const enriched = (data || []).map(item => ({
+        ...item,
+        Utensili_B1: selectedTool
+      }));
+      setToolHistory(enriched);
+    } catch (err) {
+      console.warn('Errore caricamento storico utensile:', err);
+      setHistoryError(err.message || 'Impossibile caricare lo storico movimenti.');
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, [selectedTool, isBulkMode]);
+
+  useEffect(() => {
+    fetchToolHistory();
+  }, [fetchToolHistory]);
+
+  const toolStockHistoryMap = useMemo(() => {
+    return computeStockHistoryMap(toolHistory);
+  }, [toolHistory]);
+
+  const formatHistoryDate = useCallback((dateStr) => {
+    if (!dateStr) return '—';
+    try {
+      const d = new Date(dateStr);
+      const date = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      return `${date} · ${time}`;
+    } catch {
+      return dateStr;
+    }
+  }, []);
+
+  const handleToggleHistory = useCallback(() => {
+    setIsHistoryOpen(prev => {
+      const next = !prev;
+      if (next) {
+        setTimeout(() => {
+          historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 120);
+      }
+      return next;
+    });
+  }, []);
 
   // Chiusura menu a tendina su click all'esterno
   useEffect(() => {
@@ -694,7 +775,7 @@ export const ToolDetailDrawer = memo(({
             >
               <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5 text-xs custom-scrollbar">
                 {/* Scheda 1: Specifiche Tecniche */}
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 p-4 shadow-xs flex flex-col gap-3">
+                <div className="shrink-0 rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 p-4 shadow-xs flex flex-col gap-3">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700/60">
                     <span className="text-xs font-bold tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5 uppercase">
                       <SlidersHorizontal size={14} className="text-sky-600 dark:text-sky-400" />
@@ -735,7 +816,7 @@ export const ToolDetailDrawer = memo(({
                 </div>
 
                 {/* Scheda 2: Ubicazione e Stock */}
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 p-4 shadow-xs flex flex-col gap-3">
+                <div className="shrink-0 rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 p-4 shadow-xs flex flex-col gap-3">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700/60">
                     <span className="text-xs font-bold tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5 uppercase">
                       <Archive size={14} className="text-sky-600 dark:text-sky-400" />
@@ -806,7 +887,7 @@ export const ToolDetailDrawer = memo(({
 
                 {/* Scheda 3: Parametri Aggiuntivi (se disponibili) */}
                 {extraSpecs.length > 0 && (
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 p-4 shadow-xs flex flex-col gap-3">
+                  <div className="shrink-0 rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 p-4 shadow-xs flex flex-col gap-3">
                     <span className="text-xs font-bold tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5 uppercase">
                       <Layers size={13} className="text-sky-600 dark:text-sky-400" />
                       Dati Aggiuntivi
@@ -819,6 +900,188 @@ export const ToolDetailDrawer = memo(({
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Scheda 4: Drawer Collassabile Storico Movimenti Fresa (di default chiuso) */}
+                {!isBulkMode && selectedTool && (
+                  <div
+                    ref={historySectionRef}
+                    className="shrink-0 rounded-2xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-800/90 shadow-xs flex flex-col"
+                  >
+                    <button
+                      type="button"
+                      onClick={handleToggleHistory}
+                      aria-expanded={isHistoryOpen}
+                      aria-controls="tool-history-drawer-content"
+                      className="shrink-0 w-full min-h-[44px] p-4 rounded-2xl flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer select-none"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <History size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                        <span className="text-xs font-bold tracking-wider text-slate-600 dark:text-slate-300 uppercase truncate">
+                          Storico Movimenti Fresa
+                        </span>
+                        {isLoadingHistory ? (
+                          <Loader2 size={13} className="animate-spin text-sky-500 shrink-0" />
+                        ) : (
+                          <span className="app-caption px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800 shrink-0">
+                            {formatItalianNumber(toolHistory.length)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          {isHistoryOpen ? 'Chiudi' : 'Mostra'}
+                        </span>
+                        <ChevronDown
+                          size={16}
+                          className={`text-slate-400 transition-transform duration-200 ${
+                            isHistoryOpen ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''
+                          }`}
+                        />
+                      </div>
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isHistoryOpen && (
+                        <motion.div
+                          id="tool-history-drawer-content"
+                          key="tool-history-drawer-body"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: 'easeInOut' }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-4 pb-4 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex flex-col gap-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="app-body text-slate-500 dark:text-slate-400">
+                                {toolHistory.length === 0
+                                  ? 'Nessuna operazione registrata'
+                                  : `Ultime ${formatItalianNumber(toolHistory.length)} operazioni registrate`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  fetchToolHistory();
+                                }}
+                                disabled={isLoadingHistory}
+                                className="min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                title="Aggiorna storico utensile"
+                              >
+                                <RefreshCw size={12} className={isLoadingHistory ? 'animate-spin text-sky-500' : ''} />
+                                <span>Aggiorna</span>
+                              </button>
+                            </div>
+
+                            {historyError ? (
+                              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 flex flex-col items-center gap-2 text-center">
+                                <AlertTriangle size={16} className="text-accent-rose" />
+                                <p className="app-body text-rose-700 dark:text-rose-300">{historyError}</p>
+                              </div>
+                            ) : isLoadingHistory && toolHistory.length === 0 ? (
+                              <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200/70 dark:border-slate-800/90 flex items-center justify-center gap-2">
+                                <Loader2 size={16} className="animate-spin text-sky-500" />
+                                <span className="app-body text-slate-500 dark:text-slate-400">Caricamento storico fresa...</span>
+                              </div>
+                            ) : toolHistory.length === 0 ? (
+                              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200/70 dark:border-slate-800/90 flex flex-col items-center justify-center gap-1.5 text-center shadow-inner">
+                                <History size={18} className="text-slate-400 dark:text-slate-500" />
+                                <p className="app-body text-slate-600 dark:text-slate-300 font-semibold">
+                                  Nessun movimento in archivio
+                                </p>
+                                <p className="app-body text-slate-400 dark:text-slate-500">
+                                  I prelievi, depositi e modifiche di questa fresa appariranno qui.
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="max-h-72 overflow-y-auto pr-1 flex flex-col gap-2 custom-scrollbar">
+                                {toolHistory.map((item) => {
+                                  const meta = getMovementMeta(item.tipo_operazione);
+                                  const { diffs, recipient } = parseMovementDiff(item, toolStockHistoryMap);
+                                  const commessaCode = item.commesse?.codice;
+
+                                  return (
+                                    <div
+                                      key={item.id}
+                                      className="shrink-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200/70 dark:border-slate-800/90 flex flex-col gap-1.5 shadow-inner"
+                                    >
+                                      {/* Riga 1: Badge Operazione, Commessa e Quantità */}
+                                      <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                          <span className={`badge text-xs font-black px-2.5 py-0.5 ${meta.badge}`}>
+                                            {meta.label}
+                                          </span>
+                                          {commessaCode && (
+                                            <span
+                                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 app-caption text-sky-700 dark:text-sky-300 truncate"
+                                              title={item.commesse?.ubicazione ? `${commessaCode} · ${item.commesse.ubicazione}` : commessaCode}
+                                            >
+                                              <Briefcase size={10} className="shrink-0" />
+                                              <span>{commessaCode}</span>
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span className={`app-qty-sm font-mono font-black shrink-0 ${meta.text}`}>
+                                          {formatMovementQty(item.tipo_operazione, item.quantita)} pz
+                                        </span>
+                                      </div>
+
+                                      {/* Riga 2: Variazioni Giacenza / Attributi (Prima → Dopo) */}
+                                      {diffs.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                          {diffs.map((d, idx) => (
+                                            <span
+                                              key={idx}
+                                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border app-caption ${
+                                                d.isStock
+                                                  ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                                                  : 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
+                                              }`}
+                                            >
+                                              {!d.isStock && <FileEdit size={10} className="shrink-0" />}
+                                              <span className="font-bold">{d.field}:</span>
+                                              {d.from && d.from !== '—' ? (
+                                                <span className="inline-flex items-center gap-1">
+                                                  <span className="opacity-75">{d.from}</span>
+                                                  <ArrowRight size={10} className="text-sky-500 shrink-0" />
+                                                  <span className="font-bold">{d.to}</span>
+                                                </span>
+                                              ) : (
+                                                <span className="font-bold">{d.to}</span>
+                                              )}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      )}
+
+                                      {/* Riga 3: Operatore e Data/Ora */}
+                                      <div className="flex items-center justify-between gap-2 pt-0.5 text-slate-500 dark:text-slate-400">
+                                        <div className="flex items-center gap-1.5 min-w-0 truncate">
+                                          <User size={12} className="text-slate-400 shrink-0" />
+                                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
+                                            {item.operatore || 'Admin'}
+                                          </span>
+                                          {recipient && (
+                                            <span className="text-xs text-slate-500 dark:text-slate-400 truncate" title={recipient}>
+                                              → {recipient}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span className="app-caption text-slate-400 dark:text-slate-500 shrink-0">
+                                          {formatHistoryDate(item.created_at)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 )}
               </div>
@@ -1269,6 +1532,7 @@ export const ToolDetailDrawer = memo(({
           isOpen={isEditModalOpen}
           onClose={() => setIsEditModalOpen(false)}
           onToolUpdated={(updatedTool) => {
+            fetchToolHistory();
             if (notify) {
               const code = updatedTool.Codice || updatedTool['Codice Aziendale'] || '';
               notify(`Utensile ${code ? code + ' ' : ''}aggiornato con successo!`, 'success');

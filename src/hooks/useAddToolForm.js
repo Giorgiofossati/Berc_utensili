@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { buildDesc } from '../lib/toolUtils';
 import { useAuthStore } from '../store/useAuthStore';
+import { renameOrMergeAttribute, deleteAndTransferAttribute } from '../lib/attributeManagement';
 
 export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -21,7 +22,8 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
     Passo: [],
     Tolleranza: [],
     Raggio: [],
-    Angolo: []
+    Angolo: [],
+    Stato: []
   });
 
   const [customInputFields, setCustomInputFields] = useState({
@@ -36,7 +38,8 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
     Passo: false,
     Tolleranza: false,
     Raggio: false,
-    Angolo: false
+    Angolo: false,
+    Stato: false
   });
 
   const [formData, setFormData] = useState({
@@ -48,7 +51,7 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
     Ubicazione: '',
     'Quantità': 1,
     Materiale: '',
-    Stato: 'Disponibile',
+    Stato: 'NUOVO',
     Lunghezza: '',
     Passo: '',
     Tolleranza: '',
@@ -60,7 +63,7 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
   });
 
   useEffect(() => {
-    const keys = ['Tipologia', 'Forma', 'Diametro', 'Ubicazione', 'Materiale', 'Rivestimento', 'Fornitore', 'Lavorazione', 'Passo', 'Tolleranza', 'Raggio', 'Angolo'];
+    const keys = ['Tipologia', 'Forma', 'Diametro', 'Ubicazione', 'Materiale', 'Rivestimento', 'Fornitore', 'Lavorazione', 'Passo', 'Tolleranza', 'Raggio', 'Angolo', 'Stato'];
 
     const mergeCustomOptions = (optionsObj) => {
       try {
@@ -94,13 +97,13 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
           try {
             const { data, error: fetchErr } = await supabase
               .from('Utensili_B1')
-              .select('"Tipologia", "Forma", "Diametro", "Ubicazione", "Materiale", "Rivestimento", "Fornitore", "Lavorazione", "Passo", "Tolleranza", "Raggio", "Angolo"');
+              .select('"Tipologia", "Forma", "Diametro", "Ubicazione", "Materiale", "Rivestimento", "Fornitore", "Lavorazione", "Passo", "Tolleranza", "Raggio", "Angolo", "Stato"');
             
             if (fetchErr) throw fetchErr;
             
             if (data) {
               const processed = {};
-              const keys = ['Tipologia', 'Forma', 'Diametro', 'Ubicazione', 'Materiale', 'Rivestimento', 'Fornitore', 'Lavorazione', 'Passo', 'Tolleranza', 'Raggio', 'Angolo'];
+              const keys = ['Tipologia', 'Forma', 'Diametro', 'Ubicazione', 'Materiale', 'Rivestimento', 'Fornitore', 'Lavorazione', 'Passo', 'Tolleranza', 'Raggio', 'Angolo', 'Stato'];
               keys.forEach(key => {
                 const values = data
                   .map(row => row[key])
@@ -225,6 +228,62 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
     }
   }, [fieldErrors]);
 
+  const renameOption = useCallback(async (fieldName, oldValue, newValue) => {
+    const res = await renameOrMergeAttribute({ fieldName, oldValue, newValue });
+    const cleanOld = String(oldValue ?? '').trim();
+    const cleanNew = String(res?.newValue ?? newValue).trim();
+
+    setDbOptions(prev => {
+      const currentList = (prev[fieldName] || []).filter(item => String(item).trim() !== cleanOld);
+      if (cleanNew && !currentList.some(item => String(item).trim().toLowerCase() === cleanNew.toLowerCase())) {
+        currentList.push(cleanNew);
+      }
+      currentList.sort((a, b) =>
+        a.toString().localeCompare(b.toString(), undefined, { numeric: true, sensitivity: 'base' })
+      );
+      return { ...prev, [fieldName]: currentList };
+    });
+
+    setFormData(prev => ({
+      ...prev,
+      [fieldName]: cleanNew
+    }));
+
+    if (fieldErrors[fieldName]) {
+      setFieldErrors(prev => ({ ...prev, [fieldName]: null }));
+    }
+
+    return res;
+  }, [fieldErrors]);
+
+  const deleteOption = useCallback(async (fieldName, oldValue, targetValue) => {
+    const res = await deleteAndTransferAttribute({ fieldName, oldValue, targetValue });
+    const cleanOld = String(oldValue ?? '').trim();
+    const cleanTarget = String(res?.newValue ?? targetValue ?? '').trim();
+
+    setDbOptions(prev => {
+      const currentList = (prev[fieldName] || []).filter(item => String(item).trim() !== cleanOld);
+      if (cleanTarget && !currentList.some(item => String(item).trim().toLowerCase() === cleanTarget.toLowerCase())) {
+        currentList.push(cleanTarget);
+      }
+      currentList.sort((a, b) =>
+        a.toString().localeCompare(b.toString(), undefined, { numeric: true, sensitivity: 'base' })
+      );
+      return { ...prev, [fieldName]: currentList };
+    });
+
+    setFormData(prev => ({
+      ...prev,
+      [fieldName]: cleanTarget
+    }));
+
+    if (fieldErrors[fieldName]) {
+      setFieldErrors(prev => ({ ...prev, [fieldName]: null }));
+    }
+
+    return res;
+  }, [fieldErrors]);
+
   const validateForm = () => {
     const errors = {};
 
@@ -337,7 +396,12 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
             tipo_operazione: 'creazione',
             quantita: qty,
             operatore: operatorName || 'Admin',
-            operatore_destinatario: `Nuovo articolo a catalogo (${qty} pz iniziali)`,
+            operatore_destinatario: null,
+            dettagli: {
+              tipo: 'creazione',
+              note: 'Nuovo articolo a catalogo',
+              giacenza_iniziale: qty
+            },
             created_at: new Date().toISOString()
           });
         } catch (histErr) {
@@ -375,6 +439,8 @@ export const useAddToolForm = ({ tools, onClose, onToolAdded }) => {
     handleNumberChange,
     toggleCustomField,
     addNewOption,
+    renameOption,
+    deleteOption,
     handleSubmit
   };
 };

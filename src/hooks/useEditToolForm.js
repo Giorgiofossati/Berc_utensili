@@ -4,6 +4,7 @@ import { buildDesc } from '../lib/toolUtils';
 import { useInventoryStore } from '../store/useInventoryStore';
 import { useMovementStore } from '../store/useMovementStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { renameOrMergeAttribute, deleteAndTransferAttribute } from '../lib/attributeManagement';
 
 /**
  * Hook dedicato alla gestione e validazione della modifica di un utensile esistente.
@@ -244,6 +245,62 @@ export const useEditToolForm = ({ tool, onClose, onToolUpdated }) => {
     }
   }, [fieldErrors]);
 
+  const renameOption = useCallback(async (fieldName, oldValue, newValue) => {
+    const res = await renameOrMergeAttribute({ fieldName, oldValue, newValue });
+    const cleanOld = String(oldValue ?? '').trim();
+    const cleanNew = String(res?.newValue ?? newValue).trim();
+
+    setDbOptions(prev => {
+      const currentList = (prev[fieldName] || []).filter(item => String(item).trim() !== cleanOld);
+      if (cleanNew && !currentList.some(item => String(item).trim().toLowerCase() === cleanNew.toLowerCase())) {
+        currentList.push(cleanNew);
+      }
+      currentList.sort((a, b) =>
+        a.toString().localeCompare(b.toString(), undefined, { numeric: true, sensitivity: 'base' })
+      );
+      return { ...prev, [fieldName]: currentList };
+    });
+
+    setFormData(prev => ({
+      ...prev,
+      [fieldName]: cleanNew
+    }));
+
+    if (fieldErrors[fieldName]) {
+      setFieldErrors(prev => ({ ...prev, [fieldName]: null }));
+    }
+
+    return res;
+  }, [fieldErrors]);
+
+  const deleteOption = useCallback(async (fieldName, oldValue, targetValue) => {
+    const res = await deleteAndTransferAttribute({ fieldName, oldValue, targetValue });
+    const cleanOld = String(oldValue ?? '').trim();
+    const cleanTarget = String(res?.newValue ?? targetValue ?? '').trim();
+
+    setDbOptions(prev => {
+      const currentList = (prev[fieldName] || []).filter(item => String(item).trim() !== cleanOld);
+      if (cleanTarget && !currentList.some(item => String(item).trim().toLowerCase() === cleanTarget.toLowerCase())) {
+        currentList.push(cleanTarget);
+      }
+      currentList.sort((a, b) =>
+        a.toString().localeCompare(b.toString(), undefined, { numeric: true, sensitivity: 'base' })
+      );
+      return { ...prev, [fieldName]: currentList };
+    });
+
+    setFormData(prev => ({
+      ...prev,
+      [fieldName]: cleanTarget
+    }));
+
+    if (fieldErrors[fieldName]) {
+      setFieldErrors(prev => ({ ...prev, [fieldName]: null }));
+    }
+
+    return res;
+  }, [fieldErrors]);
+
   const validateForm = () => {
     const errors = {};
 
@@ -357,32 +414,51 @@ export const useEditToolForm = ({ tool, onClose, onToolUpdated }) => {
       // 2. Aggiorna lo stato selectedTool in useMovementStore per sincronizzare la vista corrente
       useMovementStore.getState().setSelectedTool(finalRecord);
 
-      // 3. Registra il log di modifica nello storico movimenti
-      const changedFields = [];
+      // 3. Registra il log di modifica nello storico movimenti nella colonna dedicata `dettagli` (jsonb)
+      const variazioni = [];
       const oldQty = Number(tool?.['Quantità']) || 0;
       const newQty = Number(finalRecord['Quantità']) || 0;
 
       if (oldQty !== newQty) {
-        changedFields.push(`Giacenza (${oldQty} → ${newQty})`);
+        const delta = newQty - oldQty;
+        const sign = delta > 0 ? `+${delta}` : `${delta}`;
+        variazioni.push({
+          campo: 'Giacenza',
+          prima: `${oldQty} pz`,
+          dopo: `${newQty} pz`,
+          delta: `${sign} pz`,
+          isStock: true
+        });
       }
 
       const keysToCompare = [
         'Ubicazione', 'Stato', 'Fornitore', 'Prezzo', 
         'Diametro', 'Lunghezza', 'Materiale', 'Rivestimento', 
-        'Tipologia', 'Forma', 'Passo', 'Raggio', 'Tolleranza', 'Angolo', 'Rotazione', 'Lavorazione'
+        'Tipologia', 'Forma', 'Passo', 'Raggio', 'Tolleranza', 'Angolo', 'Rotazione', 'Lavorazione',
+        'Codice', 'Serial Number'
       ];
 
       for (const k of keysToCompare) {
-        const oldVal = tool?.[k] ?? null;
-        const newVal = finalRecord[k] ?? null;
-        if (String(oldVal ?? '') !== String(newVal ?? '')) {
-          changedFields.push(k);
+        const rawOld = tool?.[k];
+        const rawNew = finalRecord[k];
+
+        const oldStr = (rawOld === null || rawOld === undefined || String(rawOld).trim() === '') ? '—' : String(rawOld).trim();
+        const newStr = (rawNew === null || rawNew === undefined || String(rawNew).trim() === '') ? '—' : String(rawNew).trim();
+
+        if (oldStr !== newStr) {
+          if (k === 'Prezzo') {
+            const oldPrice = oldStr === '—' ? '—' : `${oldStr} €`;
+            const newPrice = newStr === '—' ? '—' : `${newStr} €`;
+            variazioni.push({ campo: 'Prezzo', prima: oldPrice, dopo: newPrice, isStock: false });
+          } else {
+            variazioni.push({ campo: k, prima: oldStr, dopo: newStr, isStock: false });
+          }
         }
       }
 
-      const noteModifica = changedFields.length > 0
-        ? `Modifica: ${changedFields.join(', ')}`
-        : 'Modifica anagrafica';
+      const dettagliPayload = variazioni.length > 0
+        ? { tipo: 'modifica', variazioni }
+        : { tipo: 'modifica', note: 'Modifica anagrafica' };
 
       try {
         const operatorName = currentUser ? `${currentUser.nome} ${currentUser.cognome}`.trim() : 'Admin';
@@ -391,7 +467,8 @@ export const useEditToolForm = ({ tool, onClose, onToolUpdated }) => {
           tipo_operazione: 'modifica',
           quantita: newQty,
           operatore: operatorName || 'Admin',
-          operatore_destinatario: noteModifica,
+          operatore_destinatario: null,
+          dettagli: dettagliPayload,
           created_at: new Date().toISOString()
         });
       } catch (histErr) {
@@ -429,6 +506,8 @@ export const useEditToolForm = ({ tool, onClose, onToolUpdated }) => {
     handleNumberChange,
     toggleCustomField,
     addNewOption,
+    renameOption,
+    deleteOption,
     handleSubmit
   };
 };

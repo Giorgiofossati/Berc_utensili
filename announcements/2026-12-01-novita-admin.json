@@ -1,0 +1,49 @@
+{
+  "slug": "2026-12-novita-admin",
+  "title": "",
+  "summary": "",
+  "kind": "changelog",
+  "priority": "normal",
+  "target_roles": ["Admin"],
+  "items": [
+    {
+      "category": "feature",
+      "area": "Menu rapido a 3 puntini nella scheda utensile",
+      "text": "Menu rapido a 3 puntini nella scheda utensile",
+      "details": "Tutte le azioni di gestione utensile sono ora raccolte nel menu a tre puntini in alto a destra nel dettaglio fresa. Da qui puoi aprire la modifica completa dell'articolo, copiare rapidamente il codice aziendale negli appunti oppure eliminare una riga errata tramite modale di conferma dedicato (bloccato per i ruoli non autorizzati).",
+      "benefits": [
+        "Scheda utensile più pulita e senza tasti di modifica accidentali.",
+        "Eliminazione sicura con riepilogo articolo e doppia conferma per evitare errori."
+      ],
+      "images": [
+        {
+          "src": "/announcements/admin-tool-menu.webp",
+          "caption": "Menu a 3 puntini con Modifica, Copia Codice ed Elimina riga utensile"
+        }
+      ],
+      "targetView": "home",
+      "actionLabel": "Vai a Inventario"
+    },
+    {
+      "category": "feature",
+      "area": "Rinomina massiva, auto-merge ed eliminazione protetta attributi",
+      "text": "Rinomina massiva, auto-merge ed eliminazione protetta attributi",
+      "details": "Aprendo una tendina di attributo in modifica o creazione utensile, accanto alla voce selezionata compaiono i tasti Admin per rinominarla o eliminarla. Rinominando una voce, tutti gli utensili collegati vengono aggiornati in blocco; se il nuovo nome esiste già, i duplicati vengono uniti automaticamente (Auto-Merge). In caso di eliminazione con utensili associati, viene richiesto il trasferimento verso un'altra voce per non lasciare mai articoli orfani.",
+      "benefits": [
+        "Pulizia immediata di refusi e duplicati su centinaia di articoli in un solo clic.",
+        "Zero utensili persi fuori dai filtri grazie al trasferimento guidato.",
+        "Ogni modifica massiva viene registrata automaticamente nello Storico Movimenti."
+      ],
+      "images": [
+        {
+          "src": "/announcements/admin-attr-dropdown.webp",
+          "caption": "Tendina attributo con comandi inline Rinomina ed Elimina"
+        },
+        {
+          "src": "/announcements/admin-attr-action.webp",
+          "caption": "Pannello di rinomina massiva ed eliminazione protetta con conteggio utensili"
+        }
+      ]
+    }
+  ]
+}

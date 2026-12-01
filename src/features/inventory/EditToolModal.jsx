@@ -51,6 +51,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
     handleChange,
     handleNumberChange,
     addNewOption,
+    renameOption,
+    deleteOption,
     handleSubmit
   } = useEditToolForm({ tool, onClose, onToolUpdated });
 
@@ -227,6 +229,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                       options={dbOptions.Ubicazione}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. FRESA METALLI1, Cassetto A..."
                       customPlaceholder="es. Armadio B, Ripiano 2..."
                       error={fieldErrors.Ubicazione}
@@ -238,9 +242,11 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         label="Stato Tagliente / Articolo" 
                         required={false}
                         value={formData.Stato} 
-                        options={['NUOVO', 'USATO', 'RIACCONDIZIONATO', 'DISPONIBILE']}
+                        options={dbOptions.Stato?.length > 0 ? dbOptions.Stato : ['NUOVO', 'USATO', 'RIACCONDIZIONATO', 'DISPONIBILE']}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="Seleziona stato articolo..."
                         customPlaceholder="es. DA RIAFFILARE, USURATO..."
                       />
@@ -310,6 +316,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                       options={dbOptions.Tipologia}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. Fresa, Punta, Maschio..."
                       customPlaceholder="es. Fresa Speciale, Punta..."
                       error={fieldErrors.Tipologia}
@@ -323,6 +331,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                       options={dbOptions.Diametro}
                       onChange={handleChange}
                       onAddNewOption={addNewOption}
+                      onRenameOption={renameOption}
+                      onDeleteOption={deleteOption}
                       placeholder="es. D10, 12, Ø16..."
                       customPlaceholder="es. 10 o D10"
                       error={fieldErrors.Diametro}
@@ -337,6 +347,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         options={dbOptions.Forma}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. Candela, Torica, Sferica..."
                         customPlaceholder="es. Torica, Sferica..."
                         error={fieldErrors.Forma}
@@ -353,6 +365,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         options={dbOptions.Raggio}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. R0.5, R1..."
                         error={fieldErrors.Raggio}
                       />
@@ -368,6 +382,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         options={dbOptions.Passo}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. 1.0, 1.5..."
                         error={fieldErrors.Passo}
                       />
@@ -383,6 +399,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         options={dbOptions.Angolo}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. 90°, 60°..."
                         error={fieldErrors.Angolo}
                       />
@@ -398,6 +416,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         options={dbOptions.Tolleranza}
                         onChange={handleChange}
                         onAddNewOption={addNewOption}
+                        onRenameOption={renameOption}
+                        onDeleteOption={deleteOption}
                         placeholder="es. H7, H6..."
                         error={fieldErrors.Tolleranza}
                       />
@@ -450,6 +470,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                           options={dbOptions.Fornitore}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. Sandvik, Guhring, WNT..."
                           customPlaceholder="es. Sandvik, Iscar, Walter..."
                         />
@@ -478,6 +500,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                           options={dbOptions.Materiale}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. METALLO DURO, HSS..."
                           customPlaceholder="es. Metallo Duro, HSS-Co..."
                         />
@@ -490,6 +514,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                           options={dbOptions.Rivestimento}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. TiAlN, AlCrN..."
                           customPlaceholder="es. AlCrN, TiAlN, Diamante..."
                         />
@@ -502,6 +528,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                           options={dbOptions.Lavorazione}
                           onChange={handleChange}
                           onAddNewOption={addNewOption}
+                          onRenameOption={renameOption}
+                          onDeleteOption={deleteOption}
                           placeholder="es. Fresatura, Foratura..."
                           customPlaceholder="es. Fresatura, Tornitura..."
                         />

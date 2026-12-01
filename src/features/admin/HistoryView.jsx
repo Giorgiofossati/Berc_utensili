@@ -11,13 +11,28 @@ import {
   getSortedRowModel, 
   createColumnHelper 
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, X, RefreshCw, User, Calendar, Info, Copy, Check, Layers, AlignJustify, FileEdit } from 'lucide-react';
+import { 
+  ArrowDown, 
+  ArrowUp, 
+  ArrowRight,
+  X, 
+  RefreshCw, 
+  User, 
+  Calendar, 
+  Info, 
+  Copy, 
+  Check, 
+  Layers, 
+  AlignJustify, 
+  FileEdit,
+  MapPin
+} from 'lucide-react';
 import { ToolIcon, buildDesc } from '../../lib/toolUtils';
-import { VirtualizedTable } from '../../components/common/DataTable';
+import { VirtualizedTable, TableDensitySlider } from '../../components/common/DataTable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, ModalHeader, ModalBody } from "@/components/ui/dialog";
 import { cn } from '@/lib/utils';
-import { getMovementMeta, formatMovementQty } from '../../lib/movementTypes';
+import { getMovementMeta, formatMovementQty, computeStockHistoryMap, parseMovementDiff } from '../../lib/movementTypes';
 
 export function TableWrapper({
   showDensityToggle = true,
@@ -54,6 +69,9 @@ export function TableWrapper({
         </div>
       )}
       {children}
+      <div className="px-4 md:px-6 py-2 border-t dark:border-white/5 border-slate-900/10 flex items-center justify-end bg-slate-50/70 dark:bg-slate-900/70 shrink-0">
+        <TableDensitySlider />
+      </div>
     </div>
   );
 }
@@ -99,7 +117,6 @@ const HistoryView = memo(({
   error, 
   setView, 
   fetchHistory,
-  showDensityToggle = true,
   density: propDensity = 'comfortable'
 }) => {
   // Sorting State - default: data più recente per prima
@@ -117,6 +134,16 @@ const HistoryView = memo(({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedLog, setSelectedLog] = useState(null);
   const [copiedId, setCopiedId] = useState(false);
+
+  // Calcolo Mappa Giacenze Storiche (ricostruzione cronologica prima/dopo per ogni movimento)
+  const stockHistoryMap = useMemo(() => {
+    return computeStockHistoryMap(history);
+  }, [history]);
+
+  // Dettagli del movimento selezionato per il modale
+  const selectedDiffData = useMemo(() => {
+    return parseMovementDiff(selectedLog, stockHistoryMap);
+  }, [selectedLog, stockHistoryMap]);
 
   // Lista operatori unici presenti nello storico
   const uniqueOperators = useMemo(() => {
@@ -209,7 +236,13 @@ const HistoryView = memo(({
         const operator = (item.operatore || '').toLowerCase();
         const supplier = (item.Utensili_B1?.Fornitore || '').toLowerCase();
         const tipologia = (item.Utensili_B1?.Tipologia || '').toLowerCase();
-        const notes = (item.operatore_destinatario || '').toLowerCase();
+        const recipient = (item.operatore_destinatario || '').toLowerCase();
+        let detailsText = '';
+        if (typeof item.dettagli === 'string') {
+          detailsText = item.dettagli.toLowerCase();
+        } else if (item.dettagli && typeof item.dettagli === 'object') {
+          detailsText = JSON.stringify(item.dettagli).toLowerCase();
+        }
         const opMeta = getMovementMeta(item.tipo_operazione);
         const opLabel = (opMeta.label || '').toLowerCase();
         const opDetail = (opMeta.dettaglio || '').toLowerCase();
@@ -220,7 +253,8 @@ const HistoryView = memo(({
           operator.includes(query) ||
           supplier.includes(query) ||
           tipologia.includes(query) ||
-          notes.includes(query) ||
+          recipient.includes(query) ||
+          detailsText.includes(query) ||
           opLabel.includes(query) ||
           opDetail.includes(query);
 
@@ -248,8 +282,14 @@ const HistoryView = memo(({
   const columns = useMemo(() => [
     columnHelper.accessor('created_at', {
       header: 'Data & Ora',
-      size: 150,
-      meta: { className: 'shrink-0', headerPadding: 'px-3 sm:px-4' },
+      size: 0,
+      meta: {
+        isFlex: true,
+        flex: '0 0 auto',
+        minWidth: 84,
+        className: 'w-24 sm:w-36 shrink-0',
+        headerPadding: 'px-2.5 sm:px-4',
+      },
       sortingFn: (rowA, rowB, columnId) => {
         const timeA = new Date(rowA.getValue(columnId) || 0).getTime();
         const timeB = new Date(rowB.getValue(columnId) || 0).getTime();
@@ -258,7 +298,7 @@ const HistoryView = memo(({
       cell: info => {
         const val = info.getValue();
         return (
-          <div className="w-full flex flex-col justify-center pl-3 sm:pl-4">
+          <div className="w-full flex flex-col justify-center px-2.5 sm:px-4">
             <span className="app-caption font-bold text-slate-800 dark:text-slate-200 hidden sm:inline whitespace-nowrap">
               {formatDateLong(val)}
             </span>
@@ -274,7 +314,7 @@ const HistoryView = memo(({
       id: 'Utensile',
       header: 'Utensile',
       size: 0,
-      meta: { isFlex: true, headerPadding: 'px-2 sm:px-3' },
+      meta: { isFlex: true, minWidth: 110, headerPadding: 'px-2 sm:px-3' },
       sortingFn: (rowA, rowB, columnId) => {
         return String(rowA.getValue(columnId) || '').localeCompare(
           String(rowB.getValue(columnId) || ''),
@@ -290,23 +330,96 @@ const HistoryView = memo(({
 
         return (
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 h-full px-2 sm:px-3">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-accent-blue/10 border border-accent-blue/20 flex items-center justify-center flex-shrink-0 group-hover:bg-accent-blue/20 transition-colors overflow-hidden">
-              <ToolIcon type={tool?.Tipologia} size={32} className="opacity-80 group-hover:opacity-100 transition-opacity" />
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-accent-blue/10 border border-accent-blue/20 flex items-center justify-center flex-shrink-0 group-hover:bg-accent-blue/20 transition-colors overflow-hidden">
+              <ToolIcon type={tool?.Tipologia} size={30} className="opacity-80 group-hover:opacity-100 transition-opacity" />
             </div>
             <div className="min-w-0 flex-1 truncate">
               <p className="app-h3 truncate">{desc}</p>
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex items-center gap-1.5 mt-0.5 min-w-0 truncate">
                 {code && (
-                  <span className="app-caption font-mono text-accent-blue/90 dark:text-accent-blue font-bold truncate">
+                  <span className="app-caption font-mono text-accent-blue/90 dark:text-accent-blue font-bold shrink-0">
                     {code}
                   </span>
                 )}
                 {/* Visualizzazione operatore su mobile all'interno della cella */}
-                <span className="app-caption text-slate-400 dark:text-slate-500 inline md:hidden truncate">
-                  • {item.operatore}
-                </span>
+                {item.operatore && (
+                  <span className="app-caption text-slate-400 dark:text-slate-500 inline md:hidden truncate min-w-0">
+                    {code ? `• ${item.operatore}` : item.operatore}
+                  </span>
+                )}
               </div>
             </div>
+          </div>
+        );
+      },
+    }),
+
+    columnHelper.display({
+      id: 'Dettagli',
+      header: 'Dettagli',
+      size: 0,
+      enableSorting: false,
+      meta: {
+        isFlex: true,
+        flex: '1.15 1 0%',
+        minWidth: 210,
+        maxWidth: 380,
+        className: 'hidden xl:flex items-center',
+        headerPadding: 'px-3',
+        title: 'Dettagli Modifiche e Variazioni',
+      },
+      cell: info => {
+        const item = info.row.original;
+        const { diffs } = parseMovementDiff(item, stockHistoryMap);
+        const nonStockDiffs = diffs.filter(d => !d.isStock);
+        const stockDiffs = diffs.filter(d => d.isStock);
+        // Ordina mostrando prima gli attributi modificati e poi l'eventuale variazione giacenza
+        const orderedDiffs = [...nonStockDiffs, ...stockDiffs];
+
+        if (orderedDiffs.length === 0) {
+          return (
+            <div className="w-full flex items-center px-3">
+              <span className="app-caption text-slate-400">—</span>
+            </div>
+          );
+        }
+
+        const visibleDiffs = orderedDiffs.slice(0, 2);
+        const extraCount = orderedDiffs.length - visibleDiffs.length;
+
+        return (
+          <div className="w-full flex items-center gap-1.5 px-3 min-w-0 overflow-hidden">
+            {visibleDiffs.map((d, idx) => (
+              <span
+                key={idx}
+                title={`${d.field}: ${d.from} → ${d.to}`}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-mono truncate max-w-[190px] shrink-0",
+                  d.isStock
+                    ? "bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300"
+                    : "bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-300"
+                )}
+              >
+                <span className="font-bold">{d.field}:</span>
+                {d.from && d.from !== '—' ? (
+                  <span className="truncate">
+                    <span className="opacity-75">{d.from}</span>
+                    <span className="mx-1 text-accent-blue font-bold">→</span>
+                    <span className="font-bold">{d.to}</span>
+                  </span>
+                ) : (
+                  <span className="font-bold truncate">{d.to}</span>
+                )}
+              </span>
+            ))}
+            {extraCount > 0 && (
+              <span
+                className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-accent-blue/10 border border-accent-blue/25 text-xs font-mono font-bold text-accent-blue shrink-0"
+                title={orderedDiffs.slice(2).map(d => `${d.field}: ${d.from} → ${d.to}`).join(' • ')}
+              >
+                +{extraCount}
+              </span>
+            )}
           </div>
         );
       },
@@ -335,8 +448,15 @@ const HistoryView = memo(({
 
     columnHelper.accessor('tipo_operazione', {
       header: 'Flusso',
-      size: 95,
-      meta: { className: 'shrink-0 justify-center', title: 'Tipo Movimento' },
+      size: 0,
+      meta: {
+        isFlex: true,
+        flex: '0 0 auto',
+        minWidth: 74,
+        className: 'w-20 sm:w-24 shrink-0 justify-center',
+        headerPadding: 'px-1.5 sm:px-2.5',
+        title: 'Tipo Movimento',
+      },
       sortingFn: (rowA, rowB, columnId) => {
         return String(rowA.getValue(columnId) || '').localeCompare(
           String(rowB.getValue(columnId) || '')
@@ -345,8 +465,8 @@ const HistoryView = memo(({
       cell: info => {
         const meta = getMovementMeta(info.getValue());
         return (
-          <div className="w-full truncate text-center">
-            <span className={`badge text-xs font-black px-2.5 py-0.5 ${meta.badge}`}>
+          <div className="w-full truncate text-center px-1">
+            <span className={`badge text-xs font-black px-2 sm:px-2.5 py-0.5 ${meta.badge}`}>
               {meta.label}
             </span>
           </div>
@@ -356,8 +476,15 @@ const HistoryView = memo(({
 
     columnHelper.accessor('quantita', {
       header: 'QTY',
-      size: 70,
-      meta: { className: 'shrink-0 justify-center', title: 'Quantità Movimentata' },
+      size: 0,
+      meta: {
+        isFlex: true,
+        flex: '0 0 auto',
+        minWidth: 50,
+        className: 'w-14 sm:w-20 shrink-0 justify-center',
+        headerPadding: 'px-1 sm:px-2.5',
+        title: 'Quantità Movimentata',
+      },
       sortingFn: (rowA, rowB, columnId) => {
         const a = Number(rowA.getValue(columnId)) || 0;
         const b = Number(rowB.getValue(columnId)) || 0;
@@ -365,9 +492,10 @@ const HistoryView = memo(({
       },
       cell: info => {
         const tipo = info.row.original.tipo_operazione;
+        const meta = getMovementMeta(tipo);
         return (
           <div className="w-full truncate text-center">
-            <span className={`app-qty-sm ${getMovementMeta(tipo).text}`}>
+            <span className={`app-qty-sm ${meta.text}`}>
               {formatMovementQty(tipo, info.getValue())}
             </span>
           </div>
@@ -377,7 +505,7 @@ const HistoryView = memo(({
 
     columnHelper.accessor('operatore', {
       header: 'Operatore',
-      size: 140,
+      size: 135,
       meta: { className: 'hidden md:flex', headerPadding: 'px-3' },
       sortingFn: (rowA, rowB, columnId) => {
         return String(rowA.getValue(columnId) || '').localeCompare(
@@ -398,7 +526,7 @@ const HistoryView = memo(({
         );
       },
     }),
-  ], []);
+  ], [stockHistoryMap]);
 
   const table = useReactTable({
     data: filteredHistory,
@@ -459,7 +587,7 @@ const HistoryView = memo(({
         <MobileFiltersToggle open={showFiltersMobile} onToggle={() => setShowFiltersMobile(v => !v)} count={activeFiltersCount - (searchQuery.trim() ? 1 : 0)} />
         <div className={`flex flex-wrap items-center gap-2 ${showFiltersMobile ? '' : 'max-md:hidden'}`}>
           {/* Operatore Select */}
-          <div className="relative min-w-[130px] sm:min-w-[160px]">
+          <div className="relative flex-1 sm:flex-initial min-w-[130px] sm:min-w-[160px]">
             <Select 
               value={selectedOperator === 'all' ? null : selectedOperator}
               onValueChange={(val) => setSelectedOperator(val ?? 'all')}
@@ -476,21 +604,8 @@ const HistoryView = memo(({
             </Select>
           </div>
 
-          {/* Flusso (SegmentedControl) */}
-          <div className="shrink-0">
-            <SegmentedControl
-              value={opTypeFilter}
-              onValueChange={setOpTypeFilter}
-              options={[
-                { value: 'all', label: 'Tutti' },
-                { value: 'in', label: 'Deposita', icon: <ArrowDown size={14} /> },
-                { value: 'out', label: 'Preleva', icon: <ArrowUp size={14} /> },
-                { value: 'anagrafica', label: 'Anagrafica', icon: <FileEdit size={14} /> }
-              ]}
-            />
-          </div>
           {/* Periodo / Giorni Presets */}
-          <div className="relative min-w-[130px] sm:min-w-[150px]">
+          <div className="relative flex-1 sm:flex-initial min-w-[130px] sm:min-w-[150px]">
             <Select 
               value={timeframeFilter === 'all' ? null : timeframeFilter}
               onValueChange={(val) => {
@@ -511,6 +626,20 @@ const HistoryView = memo(({
                 <SelectItem value="custom" className="cursor-pointer font-bold">Data specifica...</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          {/* Flusso (SegmentedControl) */}
+          <div className="w-full sm:w-auto overflow-x-auto no-scrollbar shrink-0">
+            <SegmentedControl
+              value={opTypeFilter}
+              onValueChange={setOpTypeFilter}
+              options={[
+                { value: 'all', label: 'Tutti' },
+                { value: 'in', label: 'Deposita', icon: <ArrowDown size={14} /> },
+                { value: 'out', label: 'Preleva', icon: <ArrowUp size={14} /> },
+                { value: 'anagrafica', label: 'Anagrafica', icon: <FileEdit size={14} /> }
+              ]}
+            />
           </div>
 
           {/* Custom Date Input se selezionato */}
@@ -567,9 +696,9 @@ const HistoryView = memo(({
           </CollapsibleStatGrid>
         </div>
 
-        {/* Table Wrapper with showDensityToggle={true} (§5.2) */}
+        {/* Table Wrapper: la densità ora è gestita direttamente da VirtualizedTable */}
         <TableWrapper
-          showDensityToggle={showDensityToggle}
+          showDensityToggle={false}
           density={density}
           onToggleDensity={() => setDensity(d => (d === 'compact' ? 'comfortable' : 'compact'))}
           count={filteredHistory.length}
@@ -608,8 +737,6 @@ const HistoryView = memo(({
           ) : (
             <VirtualizedTable
               table={table}
-              density={density}
-              estimateRowSize={density === 'compact' ? 44 : 56}
               onRowClick={(item) => setSelectedLog(item)}
               renderRowTrailing={() => (
                 <Info size={14} className="text-slate-400 group-hover:text-accent-blue transition-colors" />
@@ -621,7 +748,7 @@ const HistoryView = memo(({
 
       {/* Log Detail Modal */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
-        <DialogContent size="sm" showCloseButton={false} className="p-0">
+        <DialogContent size="md" showCloseButton={false} className="p-0">
           <ModalHeader
             title="Dettaglio Movimento"
             subtitle="Riepilogo completo della transazione registrata nello storico movimenti."
@@ -636,102 +763,163 @@ const HistoryView = memo(({
           <ModalBody>
             {selectedLog && (
               <div className="flex flex-col gap-3.5 my-2">
-              {/* Tool Card */}
-              <div className="flex items-center gap-3 p-3 rounded-xl glass-panel border dark:border-white/10 border-slate-900/10 bg-white/[0.02]">
-                <div className="w-12 h-12 rounded-xl bg-accent-blue/10 border border-accent-blue/20 flex items-center justify-center shrink-0">
-                  <ToolIcon type={selectedLog.Utensili_B1?.Tipologia} size={40} className="opacity-90" />
+                {/* Tool Card */}
+                <div className="flex items-center gap-3 p-3 rounded-xl glass-panel border dark:border-white/10 border-slate-900/10 bg-white/[0.02]">
+                  <div className="w-12 h-12 rounded-xl bg-accent-blue/10 border border-accent-blue/20 flex items-center justify-center shrink-0">
+                    <ToolIcon type={selectedLog.Utensili_B1?.Tipologia} size={40} className="opacity-90" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="app-h3 truncate">{buildDesc(selectedLog.Utensili_B1)}</p>
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                      {selectedLog.Utensili_B1?.Codice && (
+                        <span className="badge badge-blue app-caption font-bold px-2 py-0.5 inline-block">
+                          {selectedLog.Utensili_B1.Codice}
+                        </span>
+                      )}
+                      {selectedLog.Utensili_B1?.Ubicazione && (
+                        <span className="inline-flex items-center gap-1 app-caption text-slate-500 dark:text-slate-400">
+                          <MapPin size={12} className="text-accent-blue" />
+                          {selectedLog.Utensili_B1.Ubicazione}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="app-h3 truncate">{buildDesc(selectedLog.Utensili_B1)}</p>
-                  {selectedLog.Utensili_B1?.Codice && (
-                    <span className="badge badge-blue app-caption font-bold px-2 py-0.5 mt-1 inline-block">
-                      {selectedLog.Utensili_B1.Codice}
+
+                {/* Sezione Dettaglio Modifiche e Variazioni Prima → Dopo */}
+                {selectedDiffData.diffs.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between px-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <FileEdit size={13} className="text-accent-blue" />
+                        <span className="app-label text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider">
+                          Dati Modificati e Variazioni
+                        </span>
+                      </div>
+                      <span className="app-caption text-xs text-slate-400 dark:text-slate-500 font-mono">
+                        {selectedDiffData.diffs.length} {selectedDiffData.diffs.length === 1 ? 'campo' : 'campi'}
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl glass-panel border dark:border-white/10 border-slate-900/10 divide-y divide-slate-200/70 dark:divide-white/10 overflow-hidden">
+                      {selectedDiffData.diffs.map((diff, idx) => {
+                        const isStockDiff = diff.isStock || diff.field.toLowerCase().includes('giacenza');
+                        const isUbicazione = diff.field.toLowerCase().includes('ubicazione');
+
+                        return (
+                          <div
+                            key={idx}
+                            className="p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 bg-white/[0.01]"
+                          >
+                            {/* Nome Campo + eventuale badge delta */}
+                            <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+                              <span className="app-body font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                                {isStockDiff ? (
+                                  <Layers size={15} className="text-accent-blue shrink-0" />
+                                ) : isUbicazione ? (
+                                  <MapPin size={15} className="text-accent-blue shrink-0" />
+                                ) : (
+                                  <FileEdit size={15} className="text-amber-500 shrink-0" />
+                                )}
+                                {diff.field}
+                              </span>
+                              {diff.delta && (
+                                <span
+                                  className={cn(
+                                    "px-2 py-0.5 rounded-md text-xs font-mono font-bold",
+                                    diff.delta.startsWith('+')
+                                      ? "bg-emerald-500/10 text-accent-emerald border border-emerald-500/20"
+                                      : diff.delta.startsWith('-')
+                                      ? "bg-rose-500/10 text-accent-rose border border-rose-500/20"
+                                      : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                  )}
+                                >
+                                  {diff.delta}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Confronto Valori Prima → Dopo */}
+                            <div className="flex items-center gap-2 sm:justify-end flex-wrap">
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/80 border border-slate-300/70 dark:border-white/10 min-w-0">
+                                <span className="text-xs uppercase font-bold tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
+                                  Prima
+                                </span>
+                                <span className="app-caption font-mono font-bold text-xs text-slate-700 dark:text-slate-200 break-all sm:break-normal">
+                                  {diff.from || '—'}
+                                </span>
+                              </div>
+
+                              <div className="shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-accent-blue/10 border border-accent-blue/20 text-accent-blue">
+                                <ArrowRight size={13} />
+                              </div>
+
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent-blue/10 dark:bg-accent-blue/15 border border-accent-blue/30 min-w-0">
+                                <span className="text-xs uppercase font-bold tracking-wider text-accent-blue/80 shrink-0">
+                                  Dopo
+                                </span>
+                                <span className="app-caption font-mono font-bold text-xs text-accent-blue break-all sm:break-normal">
+                                  {diff.to || '—'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Transaction Metadata (Operatore, Destinatario, Commessa) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className={cn(
+                    "p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col",
+                    !selectedLog.commesse && !selectedDiffData.recipient && "sm:col-span-2"
+                  )}>
+                    <span className="app-label text-muted-foreground mb-1">Operatore</span>
+                    <span className="app-body font-bold text-slate-800 dark:text-slate-200 truncate mt-0.5">
+                      {selectedLog.operatore || 'Admin'}
                     </span>
+                  </div>
+
+                  {selectedLog.commesse && (
+                    <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col">
+                      <span className="app-label text-muted-foreground mb-1">Commessa</span>
+                      <span className="app-body font-bold text-accent-blue truncate mt-0.5">
+                        {selectedLog.commesse.codice}
+                      </span>
+                    </div>
+                  )}
+
+                  {selectedDiffData.recipient && (
+                    <div className={cn(
+                      "p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col",
+                      selectedLog.commesse ? "sm:col-span-2" : "col-span-1"
+                    )}>
+                      <span className="app-label text-muted-foreground mb-1">Operatore Assegnatario / Destinatario</span>
+                      <span className="app-body font-bold text-accent-blue truncate mt-0.5">
+                        {selectedDiffData.recipient}
+                      </span>
+                    </div>
                   )}
                 </div>
-              </div>
 
-              {/* Transaction Metrics Grid */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col">
-                  <span className="app-label text-muted-foreground mb-1">
-                    {selectedLog.tipo_operazione === 'modifica' || selectedLog.tipo_operazione === 'modifica_utensile'
-                      ? 'Giacenza Risultante'
-                      : selectedLog.tipo_operazione === 'creazione' || selectedLog.tipo_operazione === 'creazione_utensile'
-                      ? 'Giacenza Iniziale'
-                      : 'Quantità'}
-                  </span>
-                  <span className={`app-qty-lg ${getMovementMeta(selectedLog.tipo_operazione).text}`}>
-                    {formatMovementQty(selectedLog.tipo_operazione, selectedLog.quantita)}
-                  </span>
+                {/* ID Transazione & Audit */}
+                <div className="p-2.5 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex items-center justify-between gap-2">
+                  <div className="flex flex-col min-w-0">
+                    <span className="app-label text-muted-foreground">ID Transazione</span>
+                    <span className="app-caption text-slate-400 truncate">
+                      {selectedLog.id}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => copyLogId(selectedLog.id)}
+                    className="glass-button p-1.5 rounded-lg text-slate-400 hover:text-accent-blue transition-colors shrink-0"
+                    title="Copia ID"
+                  >
+                    {copiedId ? <Check size={14} className="text-accent-emerald" /> : <Copy size={14} />}
+                  </button>
                 </div>
-
-                <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col">
-                  <span className="app-label text-muted-foreground mb-1">Operatore</span>
-                  <span className="app-body font-bold text-slate-800 dark:text-slate-200 truncate mt-1">
-                    {selectedLog.operatore || 'Admin'}
-                  </span>
-                </div>
-
-                {selectedLog.operatore_destinatario && (
-                  <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col col-span-2">
-                    <span className="app-label text-muted-foreground mb-1">
-                      {selectedLog.tipo_operazione === 'modifica' || selectedLog.tipo_operazione === 'modifica_utensile'
-                        ? 'Dettagli Modifica'
-                        : selectedLog.tipo_operazione === 'creazione' || selectedLog.tipo_operazione === 'creazione_utensile'
-                        ? 'Note Creazione'
-                        : 'Destinatario'}
-                    </span>
-                    <span className="app-body font-bold text-accent-blue truncate mt-1">
-                      {selectedLog.operatore_destinatario}
-                    </span>
-                  </div>
-                )}
-
-                {selectedLog.Utensili_B1?.Ubicazione && (
-                  <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col">
-                    <span className="app-label text-muted-foreground mb-1">Ubicazione</span>
-                    <span className="app-body font-bold text-accent-blue truncate mt-1">
-                      {selectedLog.Utensili_B1.Ubicazione}
-                    </span>
-                  </div>
-                )}
-
-                {selectedLog.commesse && (
-                  <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col col-span-2 sm:col-span-1">
-                    <span className="app-label text-muted-foreground mb-1">Commessa</span>
-                    <span className="app-body font-bold text-accent-blue truncate mt-1">
-                      {selectedLog.commesse.codice}
-                    </span>
-                  </div>
-                )}
-
-                {selectedLog.Utensili_B1?.Fornitore && (
-                  <div className="p-3 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex flex-col">
-                    <span className="app-label text-muted-foreground mb-1">Fornitore</span>
-                    <span className="app-body font-bold truncate mt-1 text-slate-700 dark:text-slate-300">
-                      {selectedLog.Utensili_B1.Fornitore}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* ID Transazione & Audit */}
-              <div className="p-2.5 rounded-xl glass-panel dark:border-white/5 border-slate-900/10 flex items-center justify-between gap-2">
-                <div className="flex flex-col min-w-0">
-                  <span className="app-label text-muted-foreground">ID Transazione</span>
-                  <span className="app-caption text-slate-400 truncate">
-                    {selectedLog.id}
-                  </span>
-                </div>
-                <button
-                  onClick={() => copyLogId(selectedLog.id)}
-                  className="glass-button p-1.5 rounded-lg text-slate-400 hover:text-accent-blue transition-colors shrink-0"
-                  title="Copia ID"
-                >
-                  {copiedId ? <Check size={14} className="text-accent-emerald" /> : <Copy size={14} />}
-                </button>
-              </div>
               </div>
             )}
           </ModalBody>

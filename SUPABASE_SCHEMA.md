@@ -6,6 +6,7 @@ Questo documento descrive le principali tabelle e le loro relazioni, aggiornate 
 
 ### `Utensili_B1` (Catalogo)
 - **Campi aggiunti in Fase 1:** `prezzo_acquisto` (NUMERIC), `costo_riaffilatura` (NUMERIC), `max_riaffilature` (INT default 3).
+- **Delta Sync (`20261114_delta_sync_utensili.sql` — predisposta per v2, non ancora applicata in prod):** `updated_at` (`TIMESTAMPTZ NOT NULL DEFAULT now()` + indice `idx_utensili_b1_updated_at` e trigger `trg_utensili_b1_updated_at`), più tabella `utensili_deleted_log` (`id` UUID PK, `deleted_at` TIMESTAMPTZ) popolata dai trigger `trg_utensili_b1_log_delete` / `trg_utensili_b1_clear_delete_log` per tracciare gli hard-delete.
 - **Quantità:** Mantenuta e aggiornata tramite trigger (`update_utensili_quantita_from_posizioni`), come somma delle posizioni in `magazzino` e `cassetto`.
 - (Oltre a `tipologia`, `forma`, `diametro`, `codice`, `fornitore`, `quantita`, ecc.)
 
@@ -42,6 +43,7 @@ Gestisce dove si trova fisicamente un utensile.
 
 ### `movements_history` (Storico Movimenti, Aggiornata)
 - **Campi aggiunti in Fase 1:** `id_operazione` (UUID, gestisce idempotenza), `id_macchina`, `luogo_da`, `luogo_a`, `stato`, `n_riaffilature`, `id_spedizione`, `causale_scarto`, `nota`, `costo_unitario`, `snapshot_da`, `snapshot_a`.
+- **Dettagli strutturati (2026-11-11):** colonna `dettagli` (`JSONB`) per variazioni anagrafiche (`{ tipo, variazioni: [{ campo, prima, dopo, isStock }] }`), note di creazione e modifiche attributi; `operatore_destinatario` resta riservato al solo destinatario del prelievo/scarico.
 - **Indice non unico:** `(id_operazione)` (contratto v1.2, rimossa unicità per ammettere prelievi e spedizioni da più mucchietti dello stesso utensile).
 
 ### `utenti` (Aggiornata)
@@ -65,6 +67,8 @@ Nessuna nuova colonna aggiunta. `ubicazione` continua a indicare l'indirizzo del
 - `get_in_produzione() -> json`
 - `get_opzioni_deposito(p_id_utensile) -> json`
 - `get_riaffilature(p_giorni_storico) -> json`
+- `get_tools_catalog() -> json` (aggiornata con `"Prezzo"` e `updated_at`)
+- `get_tools_delta(p_since timestamptz) -> jsonb` (restituisce `server_time`, `upserts`, `deleted_ids`)
 
 ### Scritture
 - `preleva(p_id_operazione, p_id_operatore, p_id_utensile, p_da_luogo, p_da_id_commessa, p_da_id_posizione, p_stato, p_id_macchina, p_id_commessa, p_quantita) -> json`

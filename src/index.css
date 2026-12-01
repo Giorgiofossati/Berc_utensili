@@ -86,6 +86,7 @@
     overscroll-behavior: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    font-size: calc(16px * var(--app-font-scale, 1));
     @apply font-sans;
   }
 
@@ -608,5 +609,47 @@ div[id^="barcode-reader-"] img[alt="Info icon"] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Scala testo tabella indipendente (unlayered per prevalere su @layer utilities) */
+.table-header-scaled {
+  font-size: calc(11px * var(--table-font-scale, 1));
+}
+
+.table-row-scaled {
+  font-size: calc(12px * var(--table-font-scale, 1));
+}
+
+.table-row-scaled .app-h3,
+.table-row-scaled .app-body {
+  font-size: calc(12.5px * var(--table-font-scale, 1));
+}
+
+.table-row-scaled .app-qty-sm {
+  font-size: calc(14px * var(--table-font-scale, 1));
+}
+
+.table-row-scaled .text-xs,
+.table-row-scaled .app-caption,
+.table-row-scaled .app-label {
+  font-size: calc(12px * var(--table-font-scale, 1));
+}
+
+.table-row-scaled .text-sm {
+  font-size: calc(14px * var(--table-font-scale, 1));
+}
+
+.table-row-scaled .text-\[11px\] {
+  font-size: calc(11px * var(--table-font-scale, 1));
+}
+
+@media (min-width: 640px) {
+  .table-row-scaled .app-h3,
+  .table-row-scaled .app-body {
+    font-size: calc(14px * var(--table-font-scale, 1));
+  }
+  .table-row-scaled .app-qty-sm {
+    font-size: calc(15px * var(--table-font-scale, 1));
   }
 }

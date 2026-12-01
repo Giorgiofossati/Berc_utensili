@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import React, { useState, useMemo, useCallback, memo } from 'react';
 import { 
   useReactTable, 
   getCoreRowModel, 
@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { useFilterStore } from '../../store/useFilterStore';
 import { useMovementStore } from '../../store/useMovementStore';
-import { VirtualizedTable } from '../../components/common/DataTable';
+import { ROW_DENSITY_CONFIG, resolveEffectiveProfile, useUiPreferencesStore } from '../../store/useUiPreferencesStore';
+import { VirtualizedTable, TableDensitySlider } from '../../components/common/DataTable';
 import { EXTRA_FILTER_KEYS } from './constants';
 import { MobileFiltersToggle } from '../../components/layout/PageTemplate';
 
@@ -28,7 +29,7 @@ const ToolsGrid = memo(({
   emptyDescription = null,
   selectionMode = 'none',
   showDensityToggle = false,
-  density: propDensity = 'compact',
+  density: propDensity,
   renderRowTrailing,
   mobileFiltersAccessory
 }) => {
@@ -63,11 +64,10 @@ const ToolsGrid = memo(({
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const activeExtraCount = Object.values(extraFilters).filter(v => v && v !== 'all').length;
   const [sorting, setSorting] = useState([]);
-  const [density, setDensity] = useState(propDensity);
-
-  useEffect(() => {
-    setDensity(propDensity);
-  }, [propDensity]);
+  const uiPrefs = useUiPreferencesStore();
+  const cycleRowDensity = useUiPreferencesStore(state => state.cycleRowDensity);
+  const effectiveDensity = propDensity || resolveEffectiveProfile(uiPrefs).rowDensity;
+  const densityInfo = ROW_DENSITY_CONFIG[effectiveDensity] || ROW_DENSITY_CONFIG.compact;
 
   const availableFilters = useMemo(() => {
     return EXTRA_FILTER_KEYS.filter(({ key }) =>
@@ -419,13 +419,13 @@ const ToolsGrid = memo(({
           {showDensityToggle && (
             <button
               type="button"
-              onClick={() => setDensity(d => (d === 'compact' ? 'comfortable' : 'compact'))}
-              className={`glass-button rounded-xl md:rounded-xl px-3 py-1.5 md:px-4 md:py-2 app-overline transition-all flex items-center gap-1.5 shrink-0 ${density === 'compact' ? 'text-accent-blue bg-accent-blue/10 border-accent-blue/30' : 'dark:text-slate-400 text-slate-600 opacity-70 hover:opacity-100 hover:bg-accent-blue/[0.06]'}`}
-              title="Alterna visualizzazione densità tabella (Comoda / Compatta)"
-              aria-label={`Densità tabella: ${density === 'compact' ? 'Compatta' : 'Comoda'}`}
+              onClick={cycleRowDensity}
+              className="glass-button min-h-[36px] rounded-xl px-3 py-1.5 md:px-3.5 md:py-2 app-overline transition-all flex items-center gap-1.5 shrink-0 text-accent-blue bg-accent-blue/10 border-accent-blue/30 hover:bg-accent-blue/15 cursor-pointer"
+              title="Cambia densità righe tabella (Ultra / Compatta / Standard / Comoda)"
+              aria-label={`Densità tabella: ${densityInfo.label}`}
             >
               <AlignJustify size={14} className="shrink-0" />
-              <span>{density === 'compact' ? 'Compatta' : 'Comoda'}</span>
+              <span>Righe: {densityInfo.label}</span>
             </button>
           )}
         </div>
@@ -435,10 +435,10 @@ const ToolsGrid = memo(({
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col w-full">
           <VirtualizedTable
             table={table}
-            density={density}
+            density={effectiveDensity}
             showDividers={true}
             selectionMode={normalizedSelectionMode}
-            estimateRowSize={density === 'compact' ? 44 : 56}
+            estimateRowSize={densityInfo.height}
             onRowClick={(tool) => {
               if (isSelectionActive) {
                 onToggleSelect(tool.id);
@@ -483,8 +483,8 @@ const ToolsGrid = memo(({
           />
         </div>
 
-        {/* Footer Status Bar con conteggio utensili */}
-        <div className="px-4 md:px-6 py-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0 select-none">
+        {/* Footer Status Bar con conteggio utensili e slider densità */}
+        <div className="px-4 md:px-6 py-2 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0 select-none">
           <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium">
             <span className="w-2 h-2 rounded-full bg-sky-500" />
             <span className="font-bold text-slate-900 dark:text-white font-mono">
@@ -492,12 +492,15 @@ const ToolsGrid = memo(({
             </span>
             <span>utensili a catalogo</span>
           </div>
-          {isDrawerOpen && activeDrawerTool && (
-            <div className="flex items-center gap-2 ml-auto text-slate-600 dark:text-slate-300 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-              <span className="text-xs font-semibold">1 riga selezionata</span>
-            </div>
-          )}
+          <div className="flex items-center gap-3 ml-auto">
+            {isDrawerOpen && activeDrawerTool && (
+              <div className="hidden sm:flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+                <span className="text-xs font-semibold">1 riga selezionata</span>
+              </div>
+            )}
+            <TableDensitySlider />
+          </div>
         </div>
       </div>
     </motion.div>

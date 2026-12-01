@@ -5,7 +5,8 @@ import {
   saveCatalogToCache, 
   updateToolInCache, 
   addToolToCache, 
-  removeToolFromCache 
+  removeToolFromCache,
+  mergeCatalogDelta
 } from '../lib/catalogCache';
 import { generateSearchIndex } from '../lib/searchUtils';
 
@@ -97,18 +98,22 @@ export const useInventoryStore = create((set, get) => ({
   },
 
   /**
-   * Sincronizzazione Catalogo ad alte prestazioni:
+   * Sincronizzazione Catalogo ad alte prestazioni (Delta Sync + Offline-First):
    * 1. Legge all'istante dalla cache IndexedDB locale (render immediato < 5ms).
-   * 2. In background prova la chiamata veloce RPC `get_tools_catalog()`.
-   * 3. Se la RPC fallisce, fallback su Range Batching automatico.
-   * 4. Aggiorna lo store e persiste la nuova cache locale.
+   * 2. Se esiste un serverSyncTime valido, esegue Delta Sync via `get_tools_delta(p_since)`
+   *    scaricando solo i record aggiunti/modificati/eliminati dall'ultimo sync.
+   * 3. Al primo avvio, con `forceNetwork = true`, o se la RPC delta non è ancora presente,
+   *    esegue full sync (`get_tools_catalog()` o Range Batching) e salva il nuovo watermark.
    */
   fetchTools: async (forceNetwork = false) => {
+    let serverSyncTime = null;
+
     // Fase 1: Cache locale (Offline-first)
-    if (!forceNetwork && get().tools.length === 0) {
-      try {
-        const cached = await getCachedCatalog();
-        if (cached && cached.tools && cached.tools.length > 0) {
+    try {
+      const cached = await getCachedCatalog();
+      if (cached) {
+        serverSyncTime = cached.serverSyncTime || null;
+        if (!forceNetwork && get().tools.length === 0 && cached.tools && cached.tools.length > 0) {
           const enrichedCached = enrichToolsWithIndex(cached.tools);
           set({ 
             tools: enrichedCached, 
@@ -116,30 +121,75 @@ export const useInventoryStore = create((set, get) => ({
             lastSyncTime: cached.lastUpdated 
           });
         }
-      } catch (cacheErr) {
-        console.warn('Lettura cache iniziale non riuscita:', cacheErr);
       }
+    } catch (cacheErr) {
+      console.warn('Lettura cache iniziale non riuscita:', cacheErr);
     }
 
     set({ isSyncing: true });
 
-    // Fase 2: Sincronizzazione con Supabase
+    // Fase 2: Delta Sync incrementale (se non forzato e abbiamo già catalogo + watermark)
+    if (!forceNetwork && serverSyncTime && get().tools.length > 0) {
+      try {
+        const { data: deltaData, error: deltaError } = await supabase.rpc('get_tools_delta', {
+          p_since: serverSyncTime
+        });
+
+        if (!deltaError && deltaData && typeof deltaData === 'object') {
+          const upserts = Array.isArray(deltaData.upserts) ? deltaData.upserts : [];
+          const deletedIds = Array.isArray(deltaData.deleted_ids) ? deltaData.deleted_ids : [];
+          const nextServerTime = deltaData.server_time || serverSyncTime;
+
+          if (upserts.length === 0 && deletedIds.length === 0) {
+            // Nessuna modifica: aggiorna solo il watermark senza toccare la lista in RAM
+            set({ isLoading: false, isSyncing: false, lastSyncTime: Date.now() });
+            saveCatalogToCache(get().tools, nextServerTime);
+            return;
+          }
+
+          const merged = mergeCatalogDelta(get().tools, upserts, deletedIds);
+          const enriched = enrichToolsWithIndex(merged);
+          set({
+            tools: enriched,
+            isLoading: false,
+            isSyncing: false,
+            lastSyncTime: Date.now()
+          });
+          saveCatalogToCache(enriched, nextServerTime);
+          return;
+        }
+      } catch (deltaErr) {
+        console.warn('Delta sync non disponibile, fallback a full sync:', deltaErr);
+      }
+    }
+
+    // Fase 3: Full Sync con Supabase (primo avvio, forceNetwork o fallback)
     try {
       let rawTools = null;
 
-      // Prova prima la stored procedure solo se include la nuova colonna Prezzo
+      // Prova prima la stored procedure solo se include la colonna Prezzo
       const { data: rpcData, error: rpcError } = await supabase.rpc('get_tools_catalog');
       
       if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0 && ('Prezzo' in rpcData[0])) {
         rawTools = rpcData;
       } else {
-        // Fallback automatico a blocchi di 1000 righe con select('*') che garantisce tutte le colonne inclusa Prezzo
+        // Fallback automatico a blocchi di 1000 righe con select('*')
         rawTools = await fetchAllToolsInChunks();
       }
 
       if (rawTools && Array.isArray(rawTools)) {
         const activeTools = rawTools.filter(t => t && t.Stato !== 'ELIMINATO');
         const enriched = enrichToolsWithIndex(activeTools);
+
+        // Ricava il watermark server più recente solo se la colonna updated_at è già attiva sul DB
+        let latestUpdatedAt = null;
+        for (const t of rawTools) {
+          if (t?.updated_at && (!latestUpdatedAt || t.updated_at > latestUpdatedAt)) {
+            latestUpdatedAt = t.updated_at;
+          }
+        }
+        const nextSyncTime = latestUpdatedAt || null;
+
         set({ 
           tools: enriched, 
           isLoading: false, 
@@ -148,7 +198,7 @@ export const useInventoryStore = create((set, get) => ({
         });
 
         // Salva in IndexedDB in background
-        saveCatalogToCache(enriched);
+        saveCatalogToCache(enriched, nextSyncTime);
       } else {
         set({ isLoading: false, isSyncing: false });
       }

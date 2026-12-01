@@ -1,12 +1,90 @@
-import React, { useRef, memo } from 'react';
+import React, { useRef, useEffect, memo } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { flexRender } from '@tanstack/react-table';
 import { AlertTriangle } from 'lucide-react';
 import SortIcon from './SortIcon';
+import { ROW_DENSITY_CONFIG, TEXT_SCALE_CONFIG, resolveEffectiveProfile, useUiPreferencesStore } from '../../../store/useUiPreferencesStore';
+
+const DENSITY_ORDER = ['ultra', 'compact', 'standard', 'comfortable'];
+
+function DensityStepIcon({ variant }) {
+  if (variant === 'dense') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <line x1="2" y1="3" x2="16" y2="3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="2" y1="7" x2="16" y2="7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="2" y1="11" x2="16" y2="11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="2" y1="15" x2="16" y2="15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <rect x="2" y="2.5" width="14" height="5" rx="1.5" fill="currentColor" />
+      <rect x="2" y="10.5" width="14" height="5" rx="1.5" fill="currentColor" opacity="0.65" />
+    </svg>
+  );
+}
+
+export function TableDensitySlider({ className = "" }) {
+  const uiPrefs = useUiPreferencesStore();
+  const effectiveProfile = resolveEffectiveProfile(uiPrefs);
+  const currentIdx = Math.max(0, DENSITY_ORDER.indexOf(effectiveProfile.rowDensity));
+  const densitySpec = ROW_DENSITY_CONFIG[effectiveProfile.rowDensity] || ROW_DENSITY_CONFIG.compact;
+
+  const setByIndex = (idx) => {
+    const clamped = Math.min(DENSITY_ORDER.length - 1, Math.max(0, idx));
+    uiPrefs.setRowDensity(DENSITY_ORDER[clamped]);
+  };
+
+  return (
+    <div
+      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-950/60 ${className}`}
+      title={`Densità righe: ${densitySpec.label} (${densitySpec.shortLabel})`}
+    >
+      <button
+        type="button"
+        onClick={() => setByIndex(currentIdx - 1)}
+        disabled={currentIdx === 0}
+        aria-label="Riduci altezza righe"
+        title="Più righe (Ultra)"
+        className="text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default"
+      >
+        <DensityStepIcon variant="dense" />
+      </button>
+
+      <input
+        type="range"
+        min={0}
+        max={DENSITY_ORDER.length - 1}
+        step={1}
+        value={currentIdx}
+        onChange={(e) => setByIndex(Number(e.target.value))}
+        aria-label="Densità righe tabella"
+        className="w-20 sm:w-24 h-1.5 accent-sky-500 cursor-pointer"
+      />
+
+      <button
+        type="button"
+        onClick={() => setByIndex(currentIdx + 1)}
+        disabled={currentIdx === DENSITY_ORDER.length - 1}
+        aria-label="Aumenta altezza righe"
+        title="Righe più ampie (Comoda)"
+        className="text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-default"
+      >
+        <DensityStepIcon variant="spacious" />
+      </button>
+
+      <span className="hidden sm:inline text-xs font-mono font-semibold text-slate-500 dark:text-slate-400 min-w-[82px] text-right">
+        {densitySpec.label} · {densitySpec.shortLabel}
+      </span>
+    </div>
+  );
+}
 
 export const VirtualizedTable = memo(({
   table,
-  density = 'comfortable',
+  density,
   selectionMode = 'none',
   estimateRowSize,
   overscan = 6,
@@ -27,8 +105,17 @@ export const VirtualizedTable = memo(({
   const defaultParentRef = useRef(null);
   const parentRef = externalParentRef || defaultParentRef;
 
+  const uiPrefs = useUiPreferencesStore();
+  const effectiveProfile = resolveEffectiveProfile(uiPrefs);
+  const effectiveDensity = density || effectiveProfile.rowDensity;
+  const densitySpec = ROW_DENSITY_CONFIG[effectiveDensity] || ROW_DENSITY_CONFIG.compact;
+  const tableScaleFactor = TEXT_SCALE_CONFIG[effectiveProfile.tableScale]?.factor ?? 1;
+
   const { rows } = table.getRowModel();
-  const calculatedRowSize = estimateRowSize || (density === 'compact' ? 44 : 56);
+  const baseRowSize = estimateRowSize || densitySpec.height;
+  const calculatedRowSize = tableScaleFactor > 1
+    ? Math.round(baseRowSize * tableScaleFactor)
+    : baseRowSize;
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
@@ -37,10 +124,14 @@ export const VirtualizedTable = memo(({
     overscan,
   });
 
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [rowVirtualizer, calculatedRowSize, tableScaleFactor, effectiveDensity]);
+
   return (
     <div
       ref={parentRef}
-      data-density={density}
+      data-density={effectiveDensity}
       data-selection-mode={selectionMode}
       className={`overflow-y-auto custom-scrollbar overflow-x-hidden flex-1 min-h-0 relative w-full flex flex-col ${className}`}
     >
@@ -50,22 +141,22 @@ export const VirtualizedTable = memo(({
           {table.getHeaderGroups().map((headerGroup) => (
             <div
               key={headerGroup.id}
-              className="flex flex-1 w-full text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wide text-[11px] select-none items-stretch"
+              className="flex flex-1 w-full text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wide table-header-scaled select-none items-stretch"
             >
               {headerGroup.headers.map((header) => {
                 const meta = header.column.columnDef.meta;
                 const isFlex =
                   meta?.isFlex ??
                   header.column.columnDef.size === 0;
-                const colSize = header.getSize();
+                const colSize = Math.round(header.getSize() * tableScaleFactor);
                 const canSort = header.column.getCanSort();
                 const customSortIcon = meta?.customSortIcon;
                 const minWidth = meta?.minWidth 
-                  ? `${meta.minWidth}px` 
-                  : (isFlex ? '120px' : `${colSize}px`);
+                  ? `${Math.round(meta.minWidth * tableScaleFactor)}px` 
+                  : (isFlex ? `${Math.round(120 * tableScaleFactor)}px` : `${colSize}px`);
                 const flexStyle = meta?.flex || (isFlex ? '1 1 0%' : undefined);
                 const maxWidth = meta?.maxWidth 
-                  ? `${meta.maxWidth}px` 
+                  ? `${Math.round(meta.maxWidth * tableScaleFactor)}px` 
                   : (isFlex ? undefined : `${colSize}px`);
                 const width = isFlex ? undefined : `${colSize}px`;
                 const isCentered = meta?.className?.includes('justify-center');
@@ -74,7 +165,7 @@ export const VirtualizedTable = memo(({
                 return (
                   <div
                     key={header.id}
-                    className={`flex items-center ${density === 'compact' ? 'py-2' : 'py-2.5'} transition-colors group relative overflow-hidden self-stretch ${
+                    className={`flex items-center ${densitySpec.headerPy} transition-colors group relative overflow-hidden self-stretch ${
                       canSort ? 'cursor-pointer hover:text-slate-950 dark:hover:text-white' : ''
                     } ${header.column.getIsSorted() ? 'text-sky-700 dark:text-sky-300' : ''} ${meta?.className || ''} ${
                       isFlex ? 'min-w-0' : 'flex-shrink-0'
@@ -175,7 +266,7 @@ export const VirtualizedTable = memo(({
                   role={onRowClick ? "button" : undefined}
                   tabIndex={onRowClick ? 0 : undefined}
                   aria-selected={selectionMode !== 'none' ? Boolean(isSelected) : undefined}
-                  className={`flex items-stretch w-full border-b border-slate-100 dark:border-slate-800/60 group select-none text-xs text-slate-700 dark:text-slate-300 ${
+                  className={`flex items-stretch w-full border-b border-slate-100 dark:border-slate-800/60 group select-none table-row-scaled text-slate-700 dark:text-slate-300 ${
                     onRowClick ? 'cursor-pointer' : ''
                   } data-[pointer-focus=true]:outline-none transition-colors duration-100 hover:bg-sky-50/70 dark:hover:bg-sky-950/40 ${
                     isSelected ? 'bg-sky-50 dark:bg-sky-950/40 shadow-[inset_3px_0_0_#0284c7]' : ''
@@ -186,20 +277,20 @@ export const VirtualizedTable = memo(({
                     const isFlex =
                       meta?.isFlex ??
                       cell.column.columnDef.size === 0;
-                    const colSize = cell.column.getSize();
+                    const colSize = Math.round(cell.column.getSize() * tableScaleFactor);
                     const minWidth = meta?.minWidth 
-                      ? `${meta.minWidth}px` 
-                      : (isFlex ? '120px' : `${colSize}px`);
+                      ? `${Math.round(meta.minWidth * tableScaleFactor)}px` 
+                      : (isFlex ? `${Math.round(120 * tableScaleFactor)}px` : `${colSize}px`);
                     const flexStyle = meta?.flex || (isFlex ? '1 1 0%' : undefined);
                     const maxWidth = meta?.maxWidth 
-                      ? `${meta.maxWidth}px` 
+                      ? `${Math.round(meta.maxWidth * tableScaleFactor)}px` 
                       : (isFlex ? undefined : `${colSize}px`);
                     const width = isFlex ? undefined : `${colSize}px`;
 
                     return (
                       <div
                         key={cell.id}
-                        className={`flex items-center ${density === 'compact' ? 'py-1.5' : 'py-2.5'} overflow-hidden self-stretch ${
+                        className={`flex items-center ${densitySpec.cellPy} overflow-hidden self-stretch ${
                           meta?.className || ''
                         } ${isFlex ? 'min-w-0' : 'flex-shrink-0 justify-center'} ${
                           showDividers ? (renderRowTrailing ? 'border-r border-slate-200/50 dark:border-slate-800/60 group-hover:border-sky-100 dark:group-hover:border-sky-900/40' : 'border-r border-slate-200/50 dark:border-slate-800/60 group-hover:border-sky-100 dark:group-hover:border-sky-900/40 last:border-r-0') : ''

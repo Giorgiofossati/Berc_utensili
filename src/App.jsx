@@ -10,11 +10,13 @@ import { useInventoryStore } from './store/useInventoryStore';
 import { useMovementStore } from './store/useMovementStore';
 import { useMultiMovementStore } from './store/useMultiMovementStore';
 import { useNavigationStore } from './store/useNavigationStore';
+import { useUiPreferencesStore } from './store/useUiPreferencesStore';
 import { useCommesseStore } from './store/useCommesseStore';
 import { useFilters } from './hooks/useFilters';
 
 import { useMacchineStore } from './store/useMacchineStore';
 import { useRichiesteStore } from './store/useRichiesteStore';
+import { useAnnouncementsStore } from './store/useAnnouncementsStore';
 
 // Lazy load only secondary admin/separate views
 const HistoryView = lazy(() => import('./features/admin/HistoryView'));
@@ -45,6 +47,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import AppTutorial from './components/common/AppTutorial';
 import HelpFloatingButton from './components/common/HelpFloatingButton';
 import PwaUpdatePrompt from './components/common/PwaUpdatePrompt';
+import { AnnouncementsArchiveModal } from './components/common/AnnouncementsBell';
 import { useTutorialStore } from './store/useTutorialStore';
 import { preloadToolImages } from './lib/toolUtils';
 import { ShiftReminderBanner } from './components/common/ShiftReminderBanner';
@@ -106,6 +109,9 @@ function App() {
   const fetchRichieste = useRichiesteStore(state => state.fetchRichieste);
   const initRichiesteRealtime = useRichiesteStore(state => state.initRealtime);
   const cleanupRichiesteRealtime = useRichiesteStore(state => state.cleanupRealtime);
+  const fetchAnnouncements = useAnnouncementsStore(state => state.fetchAnnouncements);
+  const initAnnouncementsRealtime = useAnnouncementsStore(state => state.initRealtime);
+  const cleanupAnnouncementsRealtime = useAnnouncementsStore(state => state.cleanupRealtime);
   
   const {
     filterStack, setFilterStack,
@@ -262,7 +268,26 @@ function App() {
   ]);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    if (!currentUser?.id) return;
+    const role = currentUser.ruolo || 'Operatore';
+    fetchAnnouncements(currentUser.id, role);
+    initAnnouncementsRealtime(currentUser.id, role);
+    return () => {
+      cleanupAnnouncementsRealtime();
+    };
+  }, [
+    currentUser?.id,
+    currentUser?.ruolo,
+    fetchAnnouncements,
+    initAnnouncementsRealtime,
+    cleanupAnnouncementsRealtime,
+  ]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+      useUiPreferencesStore.getState().updateViewport();
+    };
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -701,6 +726,9 @@ function App() {
 
         {/* Notifica di aggiornamento PWA */}
         <PwaUpdatePrompt />
+
+        {/* Modale centrale Novità e Avvisi (Archivio completo + pop-up intelligente avvio) */}
+        <AnnouncementsArchiveModal />
       </div>
 
       {/* Tutorial interattivo guidato: al livello radice per sovrastare drawer e layout mobile */}
