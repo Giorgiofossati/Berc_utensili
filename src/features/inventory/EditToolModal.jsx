@@ -275,8 +275,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         name="Codice" 
                         value={formData.Codice} 
                         onChange={handleChange} 
-                        placeholder="es. AZ-1042 o Barcode" 
-                        className="glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-bold text-foreground focus-visible:ring-2 focus-visible:ring-accent-blue/50"
+                        placeholder="es. az-1042 o barcode" 
+                        className="glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-bold text-foreground placeholder:font-normal placeholder:lowercase focus-visible:ring-2 focus-visible:ring-accent-blue/50"
                       />
                     </FormFieldWrapper>
 
@@ -291,8 +291,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                         name="Serial Number" 
                         value={formData['Serial Number']} 
                         onChange={handleChange} 
-                        placeholder="es. WNT-84920" 
-                        className="glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-bold text-foreground focus-visible:ring-2 focus-visible:ring-accent-blue/50"
+                        placeholder="es. wnt-84920" 
+                        className="glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-bold text-foreground placeholder:font-normal placeholder:lowercase focus-visible:ring-2 focus-visible:ring-accent-blue/50"
                       />
                     </FormFieldWrapper>
                   </div>
@@ -542,8 +542,8 @@ export const EditToolModal = ({ tool, isOpen = true, onClose, onToolUpdated }) =
                             value={formData.Rotazione || undefined} 
                             onValueChange={(val) => handleChange({ target: { name: 'Rotazione', value: val } })}
                           >
-                            <SelectTrigger className="glass-input w-full h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-medium cursor-pointer">
-                              <SelectValue placeholder="Seleziona rotazione..." />
+                            <SelectTrigger className="glass-input w-full h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-medium cursor-pointer data-placeholder:*:text-muted-foreground data-placeholder:*:font-normal data-placeholder:*:lowercase">
+                              <SelectValue placeholder="seleziona rotazione..." />
                             </SelectTrigger>
                             <SelectContent className="glass-panel z-[var(--z-dialog-2,60)] bg-popover/95 backdrop-blur-xl">
                               <SelectItem value="DX" className="cursor-pointer font-bold">Destrorsa (DX)</SelectItem>

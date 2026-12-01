@@ -17,6 +17,22 @@ Questo file tiene traccia in ordine cronologico inverso di tutte le implementazi
    - `[PERF]`: Ottimizzazioni di prestazioni (bundle, caricamento, query).
    - `[DOCS]`: Aggiornamenti alla documentazione o regole di sistema.
 
+### [2026-12-02] - Redesign Card Crea / Rinomina / Elimina Attributi in Popover Ancorato (`CreatableSelectField`)
+- **Tag**: `[UX/UI]` / `[FIX]`
+- **Descrizione**:
+  - **Popover operativo ancorato al campo (`anchor={triggerRef}`)**: Le azioni **Crea**, **Rinomina / Unisci** ed **Elimina** si aprono ora in un `Popover` flottante allineato direttamente sotto/sopra al campo in modifica (evidenziato da un ring semantico), più largo della singola colonna (`min(460px, 100vw - 1.5rem)`) con auto-flip/shift nel viewport: mantiene intatto il contesto visivo del form senza oscurare il modale e senza troncare i titoli (`BEL...`).
+  - **Gerarchia semantica a 3 colori**: **Crea** (ciano/blu, additiva), **Rinomina / Unisci** (arancione attenzione con callout di impatto condiviso, badge utensili con `AlertTriangle`, anteprima live `vecchio → nuovo` e CTA arancione `action-btn-order` con conteggio) ed **Elimina** (rosso protetto con segmented control).
+  - **Fix selettore destinazione in Elimina**: Sostituito il `<select>` nativo disallineato verticalmente con `<Select>` del design system (`@/components/ui/select`), con centramento perfetto, guard contro la chiusura accidentale del popover padre e pulsanti footer `min-h-[44px]` impilati full-width su mobile.
+- **File principali**: `src/components/common/CreatableSelectField.jsx`, `GEMINI.md`, `DESIGN_SYSTEM.md`, `CHANGELOG.md`.
+
+### [2026-12-01] - Fix Auto-Centratura e Scroll Azioni Tendina Attributi (`CreatableSelectField`)
+- **Tag**: `[FIX]` / `[UX/UI]`
+- **Descrizione**:
+  - **Auto-centratura sulla voce selezionata**: Impostato `initialFocus={popupRef}` su `Popover.Popup` per impedire al focus manager di Base UI di focalizzare il primo pulsante in cima resettando `scrollTop` a `0`; la tendina ora centra stabilmente la voce attualmente selezionata (confronto case-insensitive) senza spostare lo scroll del modale padre.
+  - **Azioni `+ Crea nuova voce...` scorrevoli**: Spostati entrambi i pulsanti `+ Crea nuova voce...` (in cima e in fondo alla lista) all'interno del contenitore scrollabile così che scorrano con gli altri elementi dell'elenco.
+  - **Uniformità placeholder campi**: Applicato stile grigio (`text-muted-foreground`), peso normale e minuscolo direttamente sullo `<span>` placeholder di `CreatableSelectField` (evitando l'override di `:root.dark .glass-input`) e uniformati i placeholder di `EditToolModal` e `AddToolModal`.
+- **File principali**: `src/components/common/CreatableSelectField.jsx`, `src/features/inventory/EditToolModal.jsx`, `src/features/inventory/AddToolModal.jsx`, `CHANGELOG.md`.
+
 ### [2026-12-01] - Consolidamento Release Produzione & Guardrail Fallback Delta Sync
 - **Tag**: `[FIX]` / `[PERF]` / `[DOCS]`
 - **Descrizione**:
@@ -41,6 +57,28 @@ Questo file tiene traccia in ordine cronologico inverso di tutte le implementazi
   - **Watermark & Merge IndexedDB**: Aggiornati `catalogCache.js` e `useInventoryStore.js` per salvare `serverSyncTime` ed eseguire merge incrementali in RAM e IndexedDB.
   - **Cache PWA & Pulizia Locale**: Aggiunta in `vite.config.js` la regola `CacheFirst` (`tool-images-cache`, max 1500 voci) dedicata allo Storage immagini prima della regola `NetworkOnly` API, più utility `imageCache.js` (`evictCachedToolImage`, `clearToolImagesCache`) per purgare la cache locale alla sostituzione/rimozione delle foto.
 - **File principali**: `supabase/migrations/20261114_delta_sync_utensili.sql`, `src/lib/catalogCache.js`, `src/store/useInventoryStore.js`, `vite.config.js`, `src/lib/imageCache.js`.
+
+### [2026-12-02] - Aggiornamento Contenuti, Ordine Novità e Screenshot Avviso Eliminazione Attributo
+- **Tag**: `[DOCS]` / `[UX/UI]`
+- **Descrizione**:
+  - **Pulizia e Nuovo Ordine Novità**: Rimossa la voce ridondante sul menu 3 puntini da `2026-12-01-novita-admin.json`; riposizionate in cima `Rinomina, crea ed elimina gli attributi` (Admin), seguita da `Storico movimenti dedicato per ogni singola fresa`, `Pulsante utente rinnovato e nuove impostazioni Aspetto` e `Nuovo centro Novità e Avvisi nel menu utente`.
+  - **Nuovo Screenshot Retina 2× Avviso Eliminazione (`admin-attr-delete.webp`)**: Catturato ad alta risoluzione il pannello di eliminazione protetta con conteggio utensili e trasferimento guidato, affiancato all'avviso di modifica (`admin-attr-action.webp`), e rimossi gli screenshot non più utilizzati.
+- **File coinvolti**:
+  - [`announcements/2026-12-01-novita-admin.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-admin.json)
+  - [`announcements/2026-12-01-novita-centro-avvisi.json`](file:///Users/gio/Documents/CODING/Berc_utensili/announcements/2026-12-01-novita-centro-avvisi.json)
+  - [`public/announcements/admin-attr-delete.webp`](file:///Users/gio/Documents/CODING/Berc_utensili/public/announcements/admin-attr-delete.webp)
+
+### [2026-12-01] - Rifinitura Design Modale Novità, Fix Sync Pop-up DB e Screenshot Retina 2×
+- **Tag**: `[UX/UI]` / `[FIX]`
+- **Descrizione**:
+  - **Fix Sincronizzazione `announcements_popup_seen_at` (`useAnnouncementsStore.js`)**: Reso Supabase fonte di verità assoluta anche quando `announcements_popup_seen_at` viene azzerato a `NULL` sul DB (eliminando il fallback sul vecchio timestamp in `localStorage`).
+  - **Refactoring Design Modale & Badge (`AnnouncementsBell.jsx`, `Sidebar.jsx`)**: Header editoriale compatto e deciso (icona `sky-600` nitida + titolo `Novità e Avvisi` in forte evidenza), canvas neutro tinteggiato con card ben separate e accento laterale per le voci non lette; ridimensionato il badge numerico nel menu utente e sull'avatar (`min-w-[16px] h-[16px] scale-90`) in proporzione agli altri elementi.
+  - **6 Screenshot Ricatturati in Risoluzione Retina 2× (`public/announcements/*.webp`)**: Tutti gli screenshot sono stati rigenerati a DPR 2× (da `728px` a `1320px` di larghezza, nitidi e senza sfocatura), includendo il nuovo menu utente con badge e `Novità e Avvisi` e la scheda completa `ToolDetailDrawer` (header + dettagli tecnici + `Storico Movimenti Fresa` espanso).
+- **File coinvolti**:
+  - [`src/store/useAnnouncementsStore.js`](file:///Users/gio/Documents/CODING/Berc_utensili/src/store/useAnnouncementsStore.js)
+  - [`src/components/common/AnnouncementsBell.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/common/AnnouncementsBell.jsx)
+  - [`src/components/layout/Sidebar.jsx`](file:///Users/gio/Documents/CODING/Berc_utensili/src/components/layout/Sidebar.jsx)
+  - `public/announcements/*.webp` (6 screenshot Retina 2×)
 
 ### [2026-12-01] - Redesign Minimal Novità nel Menu Utente, Badge su Avatar e Pop-up Intelligente all'Avvio
 - **Tag**: `[FEAT]` / `[UX/UI]` / `[REFACTOR]`

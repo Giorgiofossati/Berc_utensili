@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -7,6 +7,7 @@ import {
   AlertTriangle, ArrowRight, CheckCircle2 
 } from 'lucide-react';
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuthStore } from '../../store/useAuthStore';
 import { useInventoryStore } from '../../store/useInventoryStore';
 import { 
@@ -54,8 +55,13 @@ export const CreatableSelectField = ({
   const [inputError, setInputError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState(null);
+  const [isTransferSelectOpen, setIsTransferSelectOpen] = useState(false);
 
   const inputRef = useRef(null);
+  const triggerRef = useRef(null);
+  const popupRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const selectedOptionRef = useRef(null);
   const panelId = useId();
 
   // Opzioni disponibili garantendo che il valore selezionato sia sempre presente nella lista
@@ -104,6 +110,43 @@ export const CreatableSelectField = ({
       return () => clearTimeout(timer);
     }
   }, [panelMode, transferMode]);
+
+  const hasSelectedValue = value !== null && value !== undefined && String(value).trim() !== '';
+
+  // Centra automaticamente la tendina sull'elemento selezionato all'apertura (senza scrollare il modale padre)
+  useLayoutEffect(() => {
+    if (!isDropdownOpen || !hasSelectedValue) return;
+
+    let rafId1 = null;
+    let rafId2 = null;
+
+    const centerSelectedOption = () => {
+      const container = scrollContainerRef.current;
+      const selectedEl = selectedOptionRef.current;
+
+      if (!container || !selectedEl || container.clientHeight === 0) {
+        return;
+      }
+
+      const containerRect = container.getBoundingClientRect();
+      const itemRect = selectedEl.getBoundingClientRect();
+      const itemTopInScroll = itemRect.top - containerRect.top + container.scrollTop;
+      const targetScrollTop = itemTopInScroll - (container.clientHeight / 2) + (itemRect.height / 2);
+      const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      container.scrollTop = Math.max(0, Math.min(targetScrollTop, maxScrollTop));
+    };
+
+    centerSelectedOption();
+    rafId1 = requestAnimationFrame(() => {
+      centerSelectedOption();
+      rafId2 = requestAnimationFrame(centerSelectedOption);
+    });
+
+    return () => {
+      if (rafId1 !== null) cancelAnimationFrame(rafId1);
+      if (rafId2 !== null) cancelAnimationFrame(rafId2);
+    };
+  }, [isDropdownOpen, hasSelectedValue, value]);
 
   if (!isVisible) return null;
 
@@ -312,8 +355,6 @@ export const CreatableSelectField = ({
     }
   };
 
-  const hasSelectedValue = value !== null && value !== undefined && String(value).trim() !== '';
-
   return (
     <div className="flex flex-col gap-1.5 min-w-0">
       {/* Label e Helper Text */}
@@ -332,15 +373,32 @@ export const CreatableSelectField = ({
       {/* Menu a Tendina Unificato (100% larghezza, azioni integrate dentro la tendina) */}
       <Popover.Root open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
         <Popover.Trigger
+          ref={triggerRef}
           type="button"
           disabled={disabled}
           aria-label={label}
           className={`glass-input w-full h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm flex items-center justify-between gap-2 transition-all cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/50 disabled:opacity-50 disabled:cursor-not-allowed ${
             hasSelectedValue ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
-          } ${error ? 'border-accent-rose' : ''}`}
+          } ${
+            panelMode === 'rename'
+              ? 'ring-2 ring-orange-500/60 border-orange-500/60'
+              : panelMode === 'delete'
+                ? 'ring-2 ring-rose-500/60 border-rose-500/60'
+                : panelMode === 'add'
+                  ? 'ring-2 ring-sky-500/60 border-sky-500/60'
+                  : error
+                    ? 'border-accent-rose'
+                    : ''
+          }`}
         >
-          <span className="truncate text-left flex-1">
-            {hasSelectedValue ? String(value) : (placeholder || `Seleziona ${label.toLowerCase()}...`)}
+          <span
+            className={`truncate text-left flex-1 ${
+              hasSelectedValue
+                ? 'font-bold text-foreground'
+                : 'font-normal text-muted-foreground lowercase'
+            }`}
+          >
+            {hasSelectedValue ? String(value) : (placeholder || `seleziona ${label.toLowerCase()}...`)}
           </span>
           <ChevronDown 
             size={16} 
@@ -359,110 +417,21 @@ export const CreatableSelectField = ({
             className="isolate z-[var(--z-dialog-2,60)]"
           >
             <Popover.Popup
+              ref={popupRef}
+              initialFocus={popupRef}
               className="w-(--anchor-width) min-w-60 max-h-[320px] rounded-xl glass-panel border border-border bg-popover/95 backdrop-blur-xl text-popover-foreground shadow-xl ring-1 ring-foreground/10 flex flex-col overflow-hidden outline-none"
             >
-              {/* TOP ACTION: + Crea nuova voce... */}
-              <div className="p-1.5 border-b border-border/50 bg-sky-500/5 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleOpenAdd}
-                  className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg text-accent-blue hover:bg-accent-blue/12 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer text-left"
-                >
-                  <div className="w-6 h-6 rounded-md bg-accent-blue/15 flex items-center justify-center shrink-0">
-                    <Plus size={14} className="text-accent-blue" />
-                  </div>
-                  <span>+ Crea nuova voce...</span>
-                </button>
-              </div>
-
-              {/* LISTA OPZIONI */}
-              <div 
-                role="listbox" 
-                aria-label={label}
-                className="flex-1 overflow-y-auto custom-scrollbar p-1.5 space-y-1"
+              {/* CONTENITORE SCROLLABILE UNICO: "+ Crea nuova voce..." in cima e in fondo scorrono con la lista */}
+              <div
+                ref={scrollContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-1.5 space-y-1"
               >
-                {availableOptions.length === 0 ? (
-                  <div className="px-3 py-4 text-center app-body text-xs text-muted-foreground">
-                    Nessuna voce disponibile. Usa &ldquo;+ Crea nuova voce&rdquo; per inserirne una.
-                  </div>
-                ) : (
-                  availableOptions.map((opt) => {
-                    const strOpt = String(opt);
-                    const isSelected = hasSelectedValue && strOpt.trim() === String(value).trim();
-
-                    if (isSelected) {
-                      return (
-                        <div
-                          key={strOpt}
-                          role="option"
-                          aria-selected={true}
-                          className="w-full rounded-lg px-2.5 py-1.5 bg-sky-500/12 dark:bg-sky-500/20 border border-sky-500/35 text-sky-900 dark:text-sky-100 flex items-center justify-between gap-2 shadow-2xs"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSelectOption(strOpt)}
-                            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer py-0.5"
-                          >
-                            <Check size={15} className="text-accent-blue shrink-0" />
-                            <span className="font-black text-sm truncate">{strOpt}</span>
-                          </button>
-
-                          {/* Azioni contestuali Admin allineate con la voce selezionata */}
-                          {isAdmin && (
-                            <div className="flex items-center gap-1 shrink-0 pl-1 border-l border-sky-500/25">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenRename(strOpt);
-                                }}
-                                title={`Rinomina o unisci "${strOpt}"`}
-                                aria-label={`Rinomina o unisci ${strOpt}`}
-                                className="w-7 h-7 rounded-md bg-white/80 dark:bg-slate-900/80 border border-sky-400/40 text-sky-700 dark:text-sky-300 hover:bg-accent-blue hover:text-white hover:border-accent-blue flex items-center justify-center transition-colors cursor-pointer"
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenDelete(strOpt);
-                                }}
-                                title={`Elimina "${strOpt}"`}
-                                aria-label={`Elimina ${strOpt}`}
-                                className="w-7 h-7 rounded-md bg-white/80 dark:bg-slate-900/80 border border-rose-400/40 text-accent-rose hover:bg-accent-rose hover:text-white hover:border-accent-rose flex items-center justify-center transition-colors cursor-pointer"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <button
-                        key={strOpt}
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        onClick={() => handleSelectOption(strOpt)}
-                        className="w-full rounded-lg px-2.5 py-2 text-sm font-bold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
-                      >
-                        <span className="truncate">{strOpt}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* BOTTOM ACTION: + Crea nuova voce... (mostrato anche in fondo alla lista) */}
-              {availableOptions.length > 0 && (
-                <div className="p-1.5 border-t border-border/50 bg-sky-500/5 shrink-0">
+                {/* TOP ACTION: + Crea nuova voce... */}
+                <div className="pb-1 border-b border-border/50">
                   <button
                     type="button"
                     onClick={handleOpenAdd}
-                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg text-accent-blue hover:bg-accent-blue/12 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer text-left"
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-sky-500/5 text-accent-blue hover:bg-accent-blue/12 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer text-left"
                   >
                     <div className="w-6 h-6 rounded-md bg-accent-blue/15 flex items-center justify-center shrink-0">
                       <Plus size={14} className="text-accent-blue" />
@@ -470,7 +439,105 @@ export const CreatableSelectField = ({
                     <span>+ Crea nuova voce...</span>
                   </button>
                 </div>
-              )}
+
+                {/* LISTA OPZIONI */}
+                <div
+                  role="listbox"
+                  aria-label={label}
+                  className="space-y-1"
+                >
+                  {availableOptions.length === 0 ? (
+                    <div className="px-3 py-4 text-center app-body text-xs text-muted-foreground">
+                      Nessuna voce disponibile. Usa &ldquo;+ Crea nuova voce&rdquo; per inserirne una.
+                    </div>
+                  ) : (
+                    availableOptions.map((opt) => {
+                      const strOpt = String(opt);
+                      const isSelected = hasSelectedValue && strOpt.trim().toLowerCase() === String(value).trim().toLowerCase();
+
+                      if (isSelected) {
+                        return (
+                          <div
+                            key={strOpt}
+                            ref={selectedOptionRef}
+                            role="option"
+                            aria-selected={true}
+                            className="w-full min-h-[44px] rounded-lg px-2.5 py-1.5 bg-sky-500/12 dark:bg-sky-500/20 border border-sky-500/35 text-sky-900 dark:text-sky-100 flex items-center justify-between gap-2 shadow-2xs"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleSelectOption(strOpt)}
+                              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer py-0.5"
+                            >
+                              <Check size={15} className="text-accent-blue shrink-0" />
+                              <span className="font-black text-sm truncate">{strOpt}</span>
+                            </button>
+
+                            {/* Azioni contestuali Admin allineate con la voce selezionata */}
+                            {isAdmin && (
+                              <div className="flex items-center gap-1 shrink-0 pl-1 border-l border-sky-500/25">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenRename(strOpt);
+                                  }}
+                                  title={`Rinomina o unisci "${strOpt}"`}
+                                  aria-label={`Rinomina o unisci ${strOpt}`}
+                                  className="w-7 h-7 rounded-md bg-white/80 dark:bg-slate-900/80 border border-sky-400/40 text-sky-700 dark:text-sky-300 hover:bg-accent-blue hover:text-white hover:border-accent-blue flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <Pencil size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenDelete(strOpt);
+                                  }}
+                                  title={`Elimina "${strOpt}"`}
+                                  aria-label={`Elimina ${strOpt}`}
+                                  className="w-7 h-7 rounded-md bg-white/80 dark:bg-slate-900/80 border border-rose-400/40 text-accent-rose hover:bg-accent-rose hover:text-white hover:border-accent-rose flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <button
+                          key={strOpt}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => handleSelectOption(strOpt)}
+                          className="w-full min-h-[44px] rounded-lg px-2.5 py-2 text-sm font-bold text-foreground hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+                        >
+                          <span className="truncate">{strOpt}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* BOTTOM ACTION: + Crea nuova voce... (in fondo alla lista, scorre con gli elementi) */}
+                {availableOptions.length > 0 && (
+                  <div className="pt-1 border-t border-border/50">
+                    <button
+                      type="button"
+                      onClick={handleOpenAdd}
+                      className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg bg-sky-500/5 text-accent-blue hover:bg-accent-blue/12 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer text-left"
+                    >
+                      <div className="w-6 h-6 rounded-md bg-accent-blue/15 flex items-center justify-center shrink-0">
+                        <Plus size={14} className="text-accent-blue" />
+                      </div>
+                      <span>+ Crea nuova voce...</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -497,53 +564,69 @@ export const CreatableSelectField = ({
       )}
 
       {/* ===================================================================== */}
-      {/* FINESTRELLA OPERATIVA SUB-PANEL (ADD / RENAME / DELETE)               */}
+      {/* POPOVER OPERATIVO ANCORATO AL CAMPO (CREA / RINOMINA / ELIMINA)       */}
+      {/* Allineato al campo in modifica per mantenere il contesto visivo,      */}
+      {/* più largo della singola colonna su desktop e full-width su mobile     */}
       {/* ===================================================================== */}
-      <AnimatePresence>
-        {panelMode && (
-          <motion.div
-            id={panelId}
-            initial={{ opacity: 0, y: -6, height: 0 }}
-            animate={{ opacity: 1, y: 0, height: 'auto' }}
-            exit={{ opacity: 0, y: -6, height: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className="overflow-hidden"
+      <Popover.Root
+        open={Boolean(panelMode)}
+        onOpenChange={(open) => {
+          if (!open && !isTransferSelectOpen) handleClosePanel();
+        }}
+      >
+        <Popover.Portal>
+          <Popover.Positioner
+            anchor={triggerRef}
+            side="bottom"
+            sideOffset={8}
+            align="start"
+            collisionPadding={12}
+            className="isolate z-50"
           >
-            {/* 1. MODALITÀ CREAZIONE (+ Crea nuova voce) e RINOMINA/UNIONE (✏️) */}
-            {(panelMode === 'add' || panelMode === 'rename') && (
-              <div className="mt-1.5 p-3 rounded-xl border border-sky-400/40 dark:border-sky-500/30 bg-sky-50/90 dark:bg-sky-950/40 backdrop-blur-md shadow-md flex flex-col gap-2.5 ring-1 ring-sky-400/20">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-sky-700 dark:text-sky-300 min-w-0">
-                    {panelMode === 'add' ? (
-                      <Sparkles size={14} className="text-accent-blue shrink-0 animate-pulse" />
-                    ) : (
-                      <Pencil size={14} className="text-accent-blue shrink-0" />
-                    )}
-                    <span className="text-xs font-black uppercase tracking-wider truncate">
-                      {panelMode === 'add' ? `Nuova voce: ${label}` : `Rinomina: "${targetOption}"`}
-                    </span>
+            {panelMode === 'add' && (
+              <Popover.Popup
+                id={panelId}
+                className="w-[min(460px,calc(100vw-1.5rem))] max-h-[min(80dvh,var(--available-height))] overflow-y-auto custom-scrollbar rounded-2xl glass-panel border border-sky-500/40 bg-popover/98 backdrop-blur-2xl text-popover-foreground shadow-2xl ring-1 ring-sky-500/20 outline-none"
+              >
+                {/* Header Crea */}
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 pb-3.5 border-b border-border/60 bg-sky-500/5">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-accent-blue shrink-0 mt-0.5">
+                      <Sparkles size={16} />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center flex-wrap gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                          Nuova voce
+                        </span>
+                        <span className="app-caption px-2 py-0.5 rounded-md bg-sky-500/12 border border-sky-500/25 text-sky-700 dark:text-sky-300">
+                          {label}
+                        </span>
+                      </div>
+                      <h3 className="app-h3 text-foreground font-black leading-snug">
+                        Aggiungi in {label}
+                      </h3>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {panelMode === 'rename' && (
-                      <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-bold">
-                        {affectedToolsCount} {affectedToolsCount === 1 ? 'utensile' : 'utensili'}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleClosePanel}
-                      disabled={isProcessing}
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                      title="Annulla e chiudi"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClosePanel}
+                    disabled={isProcessing}
+                    className="w-9 h-9 rounded-xl flex items-center justify-center bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                    title="Annulla e chiudi"
+                    aria-label="Annulla e chiudi"
+                  >
+                    <X size={16} />
+                  </button>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="relative flex-1">
+                {/* Body Crea */}
+                <div className="p-4 sm:p-5 space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="app-label text-foreground">
+                      Nome nuova voce
+                    </label>
                     <Input
                       ref={inputRef}
                       type="text"
@@ -554,194 +637,379 @@ export const CreatableSelectField = ({
                         if (inputError) setInputError('');
                       }}
                       onKeyDown={handleKeyDown}
-                      placeholder={
-                        panelMode === 'add'
-                          ? (customPlaceholder || `Digita nuova voce per ${label.toLowerCase()}...`)
-                          : `Nuovo nome per "${targetOption}"...`
-                      }
-                      className={`glass-input h-[42px] min-h-[42px] rounded-lg px-3.5 text-sm font-semibold text-foreground bg-white/90 dark:bg-slate-900/90 border-sky-300 dark:border-sky-700/80 focus-visible:ring-2 focus-visible:ring-accent-blue/50 shadow-inner ${
+                      placeholder={customPlaceholder || `digita nuova voce per ${label.toLowerCase()}...`}
+                      className={`glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-semibold text-foreground placeholder:font-normal placeholder:lowercase bg-white/90 dark:bg-slate-900/90 border-sky-300 dark:border-sky-700/80 focus-visible:ring-2 focus-visible:ring-accent-blue/50 shadow-inner ${
                         inputError ? 'border-accent-rose ring-1 ring-accent-rose' : ''
                       }`}
                     />
+                    {inputError && (
+                      <span className="block text-accent-rose text-xs font-bold">{inputError}</span>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <p className="app-body text-muted-foreground text-xs leading-relaxed flex items-center gap-1.5">
+                    <CornerDownLeft size={13} className="opacity-70 shrink-0" />
+                    <span>Premi Invio per creare e selezionare subito la nuova voce.</span>
+                  </p>
+                </div>
+
+                {/* Footer Crea */}
+                <div className="px-4 sm:px-5 py-3.5 bg-slate-50/70 dark:bg-slate-900/60 border-t border-border/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleClosePanel}
+                    disabled={isProcessing}
+                    className="glass-button h-11 min-h-[44px] px-4 rounded-xl text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    Annulla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveNew}
+                    disabled={isProcessing || !inputValue.trim()}
+                    className="action-btn action-btn-carica h-11 min-h-[44px] px-5 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                  >
+                    <Plus size={15} />
+                    <span>Crea voce</span>
+                  </button>
+                </div>
+              </Popover.Popup>
+            )}
+
+            {panelMode === 'rename' && (() => {
+              const isHighImpact = affectedToolsCount > 0;
+              const trimmedNew = (inputValue || '').trim();
+              const hasDiff = Boolean(trimmedNew && trimmedNew !== targetOption);
+
+              return (
+                <Popover.Popup
+                  id={panelId}
+                  className={`w-[min(460px,calc(100vw-1.5rem))] max-h-[min(80dvh,var(--available-height))] overflow-y-auto custom-scrollbar rounded-2xl glass-panel border bg-popover/98 backdrop-blur-2xl text-popover-foreground shadow-2xl ring-1 outline-none ${
+                    isHighImpact
+                      ? 'border-orange-500/50 ring-orange-500/25'
+                      : 'border-sky-500/40 ring-sky-500/20'
+                  }`}
+                >
+                  {/* Header Rinomina */}
+                  <div
+                    className={`flex items-start justify-between gap-3 p-4 sm:p-5 pb-3.5 border-b border-border/60 ${
+                      isHighImpact ? 'bg-orange-500/8' : 'bg-sky-500/5'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div
+                        className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                          isHighImpact
+                            ? 'bg-orange-500/15 border-orange-500/35 text-orange-600 dark:text-orange-400'
+                            : 'bg-sky-500/15 border-sky-500/30 text-accent-blue'
+                        }`}
+                      >
+                        <Pencil size={16} />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center flex-wrap gap-2">
+                          <span
+                            className={`text-xs font-black uppercase tracking-wider ${
+                              isHighImpact
+                                ? 'text-orange-700 dark:text-orange-300'
+                                : 'text-sky-700 dark:text-sky-300'
+                            }`}
+                          >
+                            Rinomina {label}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full border text-xs font-black inline-flex items-center gap-1 whitespace-nowrap ${
+                              isHighImpact
+                                ? 'bg-orange-500/20 border-orange-500/45 text-orange-800 dark:text-orange-200'
+                                : 'bg-sky-500/15 border-sky-500/30 text-sky-700 dark:text-sky-300'
+                            }`}
+                          >
+                            {isHighImpact && <AlertTriangle size={12} className="shrink-0" />}
+                            <span>{affectedToolsCount} {affectedToolsCount === 1 ? 'utensile' : 'utensili'}</span>
+                          </span>
+                        </div>
+                        <h3 className="app-h3 text-foreground font-black leading-snug break-words">
+                          &ldquo;{targetOption}&rdquo;
+                        </h3>
+                      </div>
+                    </div>
+
                     <button
                       type="button"
                       onClick={handleClosePanel}
                       disabled={isProcessing}
-                      className="glass-button h-[42px] px-3.5 rounded-lg text-xs font-bold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      className="w-9 h-9 rounded-xl flex items-center justify-center bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                      title="Annulla e chiudi"
+                      aria-label="Annulla e chiudi"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  {/* Body Rinomina */}
+                  <div className="p-4 sm:p-5 space-y-3.5">
+                    {/* Callout Arancione di Attenzione / Auto-Merge */}
+                    {mergeTargetMatch ? (
+                      <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+                        <GitMerge size={16} className="shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                        <p className="app-body text-xs sm:text-sm leading-relaxed">
+                          <strong>Unione automatica:</strong> la voce <strong>&ldquo;{mergeTargetMatch}&rdquo;</strong> esiste già. Confermando, {affectedToolsCount === 1 ? "l'utensile verrà unito" : `tutti i ${affectedToolsCount} utensili verranno uniti`} sotto <strong>&ldquo;{mergeTargetMatch}&rdquo;</strong>.
+                        </p>
+                      </div>
+                    ) : isHighImpact ? (
+                      <div className="p-3 rounded-xl bg-orange-500/15 border border-orange-500/40 flex items-start gap-2.5 text-orange-900 dark:text-orange-200">
+                        <AlertTriangle size={16} className="shrink-0 text-orange-600 dark:text-orange-400 mt-0.5" />
+                        <p className="app-body text-xs sm:text-sm leading-relaxed">
+                          {affectedToolsCount > 1 ? (
+                            <>
+                              <strong>Attenzione, modifica condivisa:</strong> cambiando questo nome verranno aggiornati automaticamente tutti i <strong>{affectedToolsCount} utensili</strong> collegati nel database.
+                            </>
+                          ) : (
+                            <>
+                              <strong>Modifica nel database:</strong> questo nome verrà aggiornato sull&rsquo;utensile collegato a catalogo.
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {/* Input Nuovo Nome */}
+                    <div className="space-y-2">
+                      <label className="app-label text-foreground">
+                        Nuovo nome
+                      </label>
+                      <Input
+                        ref={inputRef}
+                        type="text"
+                        value={inputValue}
+                        disabled={isProcessing}
+                        onChange={(e) => {
+                          setInputValue(e.target.value);
+                          if (inputError) setInputError('');
+                        }}
+                        onKeyDown={handleKeyDown}
+                        placeholder={`nuovo nome per "${targetOption.toLowerCase()}"...`}
+                        className={`glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-semibold text-foreground placeholder:font-normal placeholder:lowercase bg-white/90 dark:bg-slate-900/90 shadow-inner ${
+                          isHighImpact
+                            ? 'border-orange-400/60 dark:border-orange-500/50 focus-visible:ring-2 focus-visible:ring-orange-500/50'
+                            : 'border-sky-300 dark:border-sky-700/80 focus-visible:ring-2 focus-visible:ring-accent-blue/50'
+                        } ${inputError ? 'border-accent-rose ring-1 ring-accent-rose' : ''}`}
+                      />
+
+                      {hasDiff && (
+                        <div className="px-3 py-2 rounded-xl bg-black/5 dark:bg-white/5 border border-border/60 flex items-center flex-wrap gap-2 text-xs sm:text-sm">
+                          <span className="app-caption text-muted-foreground line-through">
+                            {targetOption}
+                          </span>
+                          <ArrowRight size={14} className="text-orange-500 shrink-0" />
+                          <span className="font-black text-orange-700 dark:text-orange-300 break-words">
+                            {mergeTargetMatch || trimmedNew}
+                          </span>
+                        </div>
+                      )}
+
+                      {inputError && (
+                        <span className="block text-accent-rose text-xs font-bold">{inputError}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Footer Rinomina */}
+                  <div className="px-4 sm:px-5 py-3.5 bg-slate-50/70 dark:bg-slate-900/60 border-t border-border/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={handleClosePanel}
+                      disabled={isProcessing}
+                      className="glass-button h-11 min-h-[44px] px-4 rounded-xl text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     >
                       Annulla
                     </button>
                     <button
                       type="button"
-                      onClick={panelMode === 'add' ? handleSaveNew : handleConfirmRename}
-                      disabled={isProcessing || !inputValue.trim()}
-                      className="action-btn action-btn-carica h-[42px] px-4 rounded-lg text-xs font-black tracking-wider whitespace-nowrap flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                      onClick={handleConfirmRename}
+                      disabled={isProcessing || !hasDiff}
+                      className={`action-btn h-11 min-h-[44px] px-5 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 disabled:pointer-events-none cursor-pointer ${
+                        isHighImpact ? 'action-btn-order' : 'action-btn-carica'
+                      }`}
                     >
                       {isProcessing ? (
                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       ) : (
                         <>
-                          {mergeTargetMatch ? <GitMerge size={14} /> : <Save size={14} />}
-                          <span>{mergeTargetMatch ? 'Unisci' : 'Salva'}</span>
+                          {mergeTargetMatch ? <GitMerge size={15} /> : <Save size={15} />}
+                          <span>
+                            {mergeTargetMatch
+                              ? `Unisci (${affectedToolsCount})`
+                              : isHighImpact
+                                ? `Aggiorna (${affectedToolsCount})`
+                                : 'Salva'}
+                          </span>
                         </>
                       )}
                     </button>
                   </div>
-                </div>
+                </Popover.Popup>
+              );
+            })()}
 
-                {/* Avviso intelligente di Auto-Merge quando il nome digitato esiste già */}
-                {mergeTargetMatch && (
-                  <div className="p-2 rounded-lg bg-amber-500/12 border border-amber-500/30 flex items-center gap-2 text-amber-800 dark:text-amber-300 text-xs font-semibold">
-                    <GitMerge size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
-                    <span>
-                      La voce <strong>&ldquo;{mergeTargetMatch}&rdquo;</strong> esiste già: confermando, {affectedToolsCount === 1 ? "l'utensile verrà unito" : `i ${affectedToolsCount} utensili verranno uniti`} automaticamente sotto <strong>&ldquo;{mergeTargetMatch}&rdquo;</strong>.
-                    </span>
-                  </div>
-                )}
-
-                {inputError && (
-                  <span className="text-accent-rose text-xs font-bold -mt-1">{inputError}</span>
-                )}
-
-                <p className="app-body text-slate-500 dark:text-slate-400 text-xs leading-tight flex items-center gap-1">
-                  <CornerDownLeft size={11} className="inline opacity-70 shrink-0" />
-                  <span>
-                    {panelMode === 'add'
-                      ? 'Premi Invio per registrare e selezionare la nuova voce.'
-                      : `Aggiorna automaticamente tutti i record (${affectedToolsCount}) nel database.`}
-                  </span>
-                </p>
-              </div>
-            )}
-
-            {/* 2. MODALITÀ ELIMINAZIONE PROTETTA (🗑️ Zero Record Orfani) */}
             {panelMode === 'delete' && (
-              <div className="mt-1.5 p-3.5 rounded-xl border border-rose-400/40 dark:border-rose-500/35 bg-rose-50/90 dark:bg-rose-950/35 backdrop-blur-md shadow-md flex flex-col gap-3 ring-1 ring-rose-400/20">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-300 min-w-0">
-                    <Trash2 size={14} className="text-accent-rose shrink-0" />
-                    <span className="text-xs font-black uppercase tracking-wider truncate">
-                      Elimina voce: &ldquo;{targetOption}&rdquo;
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold">
-                      {affectedToolsCount} {affectedToolsCount === 1 ? 'utensile associato' : 'utensili associati'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleClosePanel}
-                      disabled={isProcessing}
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                      title="Annulla e chiudi"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                {affectedToolsCount === 0 ? (
-                  <p className="app-body text-xs text-slate-700 dark:text-slate-300">
-                    Nessun utensile a catalogo utilizza la voce <strong>&ldquo;{targetOption}&rdquo;</strong>. Puoi rimuoverla direttamente senza impattare alcun record.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-200">
-                      <AlertTriangle size={15} className="text-amber-500 shrink-0 mt-0.5" />
-                      <span className="app-body text-xs leading-snug">
-                        Per non perdere il raggruppamento dei <strong>{affectedToolsCount} utensili</strong> nei filtri, scegli dove trasferirli prima di eliminare <strong>&ldquo;{targetOption}&rdquo;</strong>:
-                      </span>
+              <Popover.Popup
+                id={panelId}
+                className="w-[min(460px,calc(100vw-1.5rem))] max-h-[min(80dvh,var(--available-height))] overflow-y-auto custom-scrollbar rounded-2xl glass-panel border border-rose-500/45 bg-popover/98 backdrop-blur-2xl text-popover-foreground shadow-2xl ring-1 ring-rose-500/20 outline-none"
+              >
+                {/* Header Elimina */}
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 pb-3.5 border-b border-border/60 bg-rose-500/8">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-center text-accent-rose shrink-0 mt-0.5">
+                      <Trash2 size={16} />
                     </div>
-
-                    {/* Selettore modalità di trasferimento: Voce esistente vs Nuova voce di parcheggio */}
-                    {otherOptions.length > 0 && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTransferMode('existing');
-                            setInputError('');
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer border ${
-                            transferMode === 'existing'
-                              ? 'bg-sky-600 text-white border-sky-600'
-                              : 'bg-white/70 dark:bg-slate-900/70 border-border text-muted-foreground hover:text-foreground'
-                          }`}
-                        >
-                          Sposta su voce esistente
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTransferMode('new');
-                            setInputError('');
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer border ${
-                            transferMode === 'new'
-                              ? 'bg-sky-600 text-white border-sky-600'
-                              : 'bg-white/70 dark:bg-slate-900/70 border-border text-muted-foreground hover:text-foreground'
-                          }`}
-                        >
-                          + Crea voce di parcheggio
-                        </button>
-                      </div>
-                    )}
-
-                    {transferMode === 'existing' && otherOptions.length > 0 ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-muted-foreground shrink-0 flex items-center gap-1">
-                          <ArrowRight size={13} /> Sposta in:
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center flex-wrap gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                          Elimina {label}
                         </span>
-                        <select
-                          value={selectedTransferTarget}
-                          onChange={(e) => {
-                            setSelectedTransferTarget(e.target.value);
-                            if (inputError) setInputError('');
-                          }}
-                          disabled={isProcessing}
-                          className="glass-input flex-1 h-[40px] rounded-lg px-3 text-sm font-bold text-foreground bg-white/95 dark:bg-slate-900/95 border border-border focus:outline-none focus:ring-2 focus:ring-accent-blue/50 cursor-pointer"
-                        >
-                          {otherOptions.map((opt) => (
-                            <option key={String(opt)} value={String(opt)}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-700 dark:text-rose-200 text-xs font-black whitespace-nowrap">
+                          {affectedToolsCount} {affectedToolsCount === 1 ? 'utensile' : 'utensili'}
+                        </span>
                       </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <Input
-                          ref={inputRef}
-                          type="text"
-                          value={customTransferTarget}
-                          disabled={isProcessing}
-                          onChange={(e) => {
-                            setCustomTransferTarget(e.target.value);
-                            if (inputError) setInputError('');
-                          }}
-                          onKeyDown={handleKeyDown}
-                          placeholder={`Digita voce sostitutiva (es. DA UBICARE)...`}
-                          className="glass-input h-[40px] rounded-lg px-3 text-sm font-semibold text-foreground bg-white/95 dark:bg-slate-900/95 border-border"
-                        />
-                      </div>
-                    )}
+                      <h3 className="app-h3 text-foreground font-black leading-snug break-words">
+                        &ldquo;{targetOption}&rdquo;
+                      </h3>
+                    </div>
                   </div>
-                )}
 
-                {inputError && (
-                  <span className="text-accent-rose text-xs font-bold">{inputError}</span>
-                )}
-
-                <div className="flex items-center justify-end gap-2 pt-1">
                   <button
                     type="button"
                     onClick={handleClosePanel}
                     disabled={isProcessing}
-                    className="glass-button h-[38px] px-3.5 rounded-lg text-xs font-bold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    className="w-9 h-9 rounded-xl flex items-center justify-center bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                    title="Annulla e chiudi"
+                    aria-label="Annulla e chiudi"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {/* Body Elimina */}
+                <div className="p-4 sm:p-5 space-y-3.5">
+                  {affectedToolsCount === 0 ? (
+                    <p className="app-body text-sm text-muted-foreground leading-relaxed">
+                      Nessun utensile a catalogo utilizza <strong className="text-foreground">&ldquo;{targetOption}&rdquo;</strong>. Puoi rimuoverla subito senza impattare alcun record.
+                    </p>
+                  ) : (
+                    <div className="space-y-3.5">
+                      <div className="p-3 rounded-xl bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/35 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
+                        <AlertTriangle size={16} className="text-accent-rose shrink-0 mt-0.5" />
+                        <p className="app-body text-xs sm:text-sm leading-relaxed">
+                          Scegli dove trasferire {affectedToolsCount === 1 ? "l'utensile associato" : <>i <strong>{affectedToolsCount} utensili</strong> associati</>} prima di eliminare <strong>&ldquo;{targetOption}&rdquo;</strong>, così nessun articolo resterà orfano nei filtri.
+                        </p>
+                      </div>
+
+                      {/* Segmented Control modalità trasferimento */}
+                      {otherOptions.length > 0 && (
+                        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/5 dark:bg-white/5 border border-border/60">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTransferMode('existing');
+                              setInputError('');
+                            }}
+                            className={`h-10 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer truncate ${
+                              transferMode === 'existing'
+                                ? 'bg-background text-foreground shadow-xs border border-border/70'
+                                : 'text-muted-foreground hover:text-foreground border border-transparent'
+                            }`}
+                          >
+                            Voce esistente
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTransferMode('new');
+                              setInputError('');
+                            }}
+                            className={`h-10 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer truncate ${
+                              transferMode === 'new'
+                                ? 'bg-background text-foreground shadow-xs border border-border/70'
+                                : 'text-muted-foreground hover:text-foreground border border-transparent'
+                            }`}
+                          >
+                            + Nuova voce
+                          </button>
+                        </div>
+                      )}
+
+                      {transferMode === 'existing' && otherOptions.length > 0 ? (
+                        <div className="space-y-1.5">
+                          <label className="app-label text-foreground flex items-center gap-1.5">
+                            <ArrowRight size={13} className="text-accent-rose shrink-0" />
+                            <span>Trasferisci gli utensili in</span>
+                          </label>
+                          <Select
+                            open={isTransferSelectOpen}
+                            onOpenChange={setIsTransferSelectOpen}
+                            value={selectedTransferTarget || undefined}
+                            onValueChange={(val) => {
+                              setSelectedTransferTarget(val);
+                              if (inputError) setInputError('');
+                            }}
+                            disabled={isProcessing}
+                          >
+                            <SelectTrigger className="glass-input w-full h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-bold text-foreground flex items-center justify-between cursor-pointer data-placeholder:*:text-muted-foreground data-placeholder:*:font-normal data-placeholder:*:lowercase">
+                              <SelectValue placeholder="seleziona destinazione..." />
+                            </SelectTrigger>
+                            <SelectContent
+                              alignItemWithTrigger={false}
+                              className="glass-panel bg-popover/95 backdrop-blur-xl max-h-[240px]"
+                            >
+                              {otherOptions.map((opt) => (
+                                <SelectItem
+                                  key={String(opt)}
+                                  value={String(opt)}
+                                  className="cursor-pointer font-bold min-h-[38px]"
+                                >
+                                  {String(opt)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <label className="app-label text-foreground flex items-center gap-1.5">
+                            <ArrowRight size={13} className="text-accent-rose shrink-0" />
+                            <span>Nuova voce di destinazione</span>
+                          </label>
+                          <Input
+                            ref={inputRef}
+                            type="text"
+                            value={customTransferTarget}
+                            disabled={isProcessing}
+                            onChange={(e) => {
+                              setCustomTransferTarget(e.target.value);
+                              if (inputError) setInputError('');
+                            }}
+                            onKeyDown={handleKeyDown}
+                            placeholder="es. da ubicare..."
+                            className="glass-input h-11 min-h-[44px] rounded-xl px-3.5 text-sm font-semibold text-foreground placeholder:font-normal placeholder:lowercase bg-white/95 dark:bg-slate-900/95 border-border"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {inputError && (
+                    <span className="block text-accent-rose text-xs font-bold">{inputError}</span>
+                  )}
+                </div>
+
+                {/* Footer Elimina */}
+                <div className="px-4 sm:px-5 py-3.5 bg-slate-50/70 dark:bg-slate-900/60 border-t border-border/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={handleClosePanel}
+                    disabled={isProcessing}
+                    className="glass-button h-11 min-h-[44px] px-4 rounded-xl text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                   >
                     Annulla
                   </button>
@@ -749,23 +1017,23 @@ export const CreatableSelectField = ({
                     type="button"
                     onClick={handleConfirmDelete}
                     disabled={isProcessing}
-                    className="action-btn action-btn-scarica h-[38px] px-4 rounded-lg text-xs font-black tracking-wider whitespace-nowrap flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer"
+                    className="action-btn action-btn-scarica h-11 min-h-[44px] px-5 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 cursor-pointer"
                   >
                     {isProcessing ? (
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : (
                       <>
-                        <Trash2 size={14} />
+                        <Trash2 size={15} />
                         <span>{affectedToolsCount > 0 ? 'Trasferisci ed Elimina' : 'Elimina Voce'}</span>
                       </>
                     )}
                   </button>
                 </div>
-              </div>
+              </Popover.Popup>
             )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 };

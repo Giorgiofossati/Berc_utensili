@@ -8,23 +8,6 @@
   "items": [
     {
       "category": "feature",
-      "area": "Nuovo centro Novità e Avvisi nel menu utente",
-      "text": "Nuovo centro Novità e Avvisi nel menu utente",
-      "details": "Nel menu del tuo profilo in basso a sinistra trovi la voce 'Novità e Avvisi' con il contatore delle comunicazioni non lette direttamente sotto la tua iniziale. All'apertura dell'app le novità non ancora viste compaiono una sola volta senza disturbare, e puoi sempre attivare o disattivare il pop-up automatico dalle impostazioni.",
-      "benefits": [
-        "Aggiornamenti e avvisi sempre a portata di clic nel menu utente, senza ingombrare la barra superiore.",
-        "Stato di lettura e preferenza pop-up sincronizzati sul tuo profilo anche cambiando postazione.",
-        "Accesso diretto alle nuove funzioni con un solo clic."
-      ],
-      "images": [
-        {
-          "src": "/announcements/sidebar-user-button.webp",
-          "caption": "Pulsante utente in basso a sinistra con indicatore novità"
-        }
-      ]
-    },
-    {
-      "category": "feature",
       "area": "Storico movimenti dedicato per ogni singola fresa",
       "text": "Storico movimenti dedicato per ogni singola fresa",
       "details": "Cliccando su una riga dell'inventario e aprendo la sezione richiudibile 'Storico Movimenti Fresa', consulti in ordine cronologico tutti i depositi, prelievi, creazioni e modifiche anagrafiche di quella specifica fresa, completi di operatore, commessa associata, data/ora e confronto Prima → Dopo.",
@@ -35,7 +18,7 @@
       "images": [
         {
           "src": "/announcements/tool-history-drawer.webp",
-          "caption": "Sezione richiudibile 'Storico Movimenti Fresa' nel dettaglio utensile"
+          "caption": "Dettaglio utensile con la sezione 'Storico Movimenti Fresa' espansa"
         }
       ],
       "targetView": "home",
@@ -55,6 +38,23 @@
         {
           "src": "/announcements/settings-appearance.webp",
           "caption": "Menu utente e pannello Aspetto con Profilo Visivo e Scala Testo"
+        }
+      ]
+    },
+    {
+      "category": "feature",
+      "area": "Nuovo centro Novità e Avvisi nel menu utente",
+      "text": "Nuovo centro Novità e Avvisi nel menu utente",
+      "details": "Nel menu del tuo profilo in basso a sinistra trovi la voce 'Novità e Avvisi' con il contatore delle comunicazioni non lette direttamente sotto la tua iniziale. All'apertura dell'app le novità non ancora viste compaiono una sola volta senza disturbare, e puoi sempre attivare o disattivare il pop-up automatico dalle impostazioni.",
+      "benefits": [
+        "Aggiornamenti e avvisi sempre a portata di clic nel menu utente, senza ingombrare la barra superiore.",
+        "Stato di lettura e preferenza pop-up sincronizzati sul tuo profilo anche cambiando postazione.",
+        "Accesso diretto alle nuove funzioni con un solo clic."
+      ],
+      "images": [
+        {
+          "src": "/announcements/sidebar-user-button.webp",
+          "caption": "Pulsante utente con contatore novità e pannello Novità e Avvisi"
         }
       ]
     }

@@ -108,8 +108,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         name="Codice" 
                         value={formData.Codice} 
                         onChange={handleChange} 
-                        placeholder="es. AZ-1042 o Barcode" 
-                        className={`glass-input h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent-blue/50 ${formData.Codice ? 'font-bold text-foreground' : ''} ${fieldErrors.Codice ? 'border-accent-rose' : ''}`}
+                        placeholder="es. az-1042 o barcode" 
+                        className={`glass-input h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-medium placeholder:font-normal placeholder:lowercase focus-visible:ring-2 focus-visible:ring-accent-blue/50 ${formData.Codice ? 'font-bold text-foreground' : ''} ${fieldErrors.Codice ? 'border-accent-rose' : ''}`}
                       />
                     </FormFieldWrapper>
 
@@ -124,8 +124,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                         name="Serial Number" 
                         value={formData['Serial Number']} 
                         onChange={handleChange} 
-                        placeholder="es. WNT-84920" 
-                        className={`glass-input h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent-blue/50 ${formData['Serial Number'] ? 'font-bold text-foreground' : ''} ${fieldErrors['Serial Number'] ? 'border-accent-rose' : ''}`}
+                        placeholder="es. wnt-84920" 
+                        className={`glass-input h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-medium placeholder:font-normal placeholder:lowercase focus-visible:ring-2 focus-visible:ring-accent-blue/50 ${formData['Serial Number'] ? 'font-bold text-foreground' : ''} ${fieldErrors['Serial Number'] ? 'border-accent-rose' : ''}`}
                       />
                     </FormFieldWrapper>
                   </div>
@@ -378,8 +378,8 @@ const AddToolModal = ({ onClose, onToolAdded, tools = [] }) => {
                             name="Lunghezza" 
                             value={formData.Lunghezza} 
                             onChange={handleChange} 
-                            placeholder="es. 75mm o L=100" 
-                            className="glass-input h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent-blue/50" 
+                            placeholder="es. 75mm o l=100" 
+                            className="glass-input h-[44px] min-h-[44px] rounded-[var(--radius-control,12px)] px-3.5 text-sm font-medium placeholder:font-normal placeholder:lowercase focus-visible:ring-2 focus-visible:ring-accent-blue/50" 
                           />
                         </FormFieldWrapper>
 
